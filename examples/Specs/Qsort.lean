@@ -14,9 +14,6 @@ names (`SortedAt cur c:a c:n`) exactly as before.
 
 namespace Spec
 
-/-- The word of array `a` at index `i`. -/
-def getAt (w : WordAt) (a i : Nat) : Nat := w (a + 4 * i)
-
 /-- The first `n` words at `a` are in nondecreasing order. -/
 def SortedAt (w : WordAt) (a n : Nat) : Bool :=
   (List.range (n - 1)).all fun i => getAt w a i ≤ getAt w a (i + 1)

@@ -95,6 +95,31 @@ RE_SMINMAX = re.compile(
 # External/printf calls would only fail at machine run time -- fail here.
 CALL_TARGETS = []
 
+# `//@ using` trust guard: a linked vocabulary file is part of the trusted
+# surface (a spec's meaning is whatever its definitions say, and the file
+# is imported BEFORE the generated statements, so notation/macros in it
+# would affect how even the machine call parses).  We cannot verify these
+# files -- but we can refuse vocabulary that SHAPES code: notation,
+# macros, syntax extensions, axioms, and option overrides are rejected in
+# any vocabulary file we can locate on disk (module path resolved
+# relative to the cwd; unlocatable modules are the build's import error).
+RE_VOCAB_FORBIDDEN = re.compile(
+    r"^\s*(notation|macro|syntax|axiom|set_option|macro_rules)\b"
+    r"|^\s*(open|import)\s+C2Lean\.Programs\b")
+
+def check_vocab(mod):
+    path = mod.replace(".", os.sep) + ".lean"
+    try:
+        src = open(path).read().splitlines()
+    except OSError:
+        return          # not locatable from cwd; lake's import will fail if bogus
+    for n, line in enumerate(src, 1):
+        if RE_VOCAB_FORBIDDEN.match(line):
+            sys.exit(f"//@ using {mod}: {path}:{n}: vocabulary files must be "
+                     f"plain definitions (no notation/macros/syntax/axioms/"
+                     f"set_option, no import of the generated program):\n"
+                     f"  {line.strip()}")
+
 # Global variables: name -> address, assigned in the pre-pass over all
 # files (like a linker laying out .data).  Region: >= 1048576, safely
 # above caller arrays (< 1024) and alloca frames (>= 1024).
@@ -368,7 +393,10 @@ RE_ATTR = re.compile(r"__attribute__\s*\(\(.*?\)\)")
 # A column-0 line that looks like a function definition (used to detect
 # "spec pending but the signature did not parse" -- silent misattribution
 # of a spec to the NEXT function is the failure mode being prevented).
-RE_FUNC_LOOSE = re.compile(r"^\w[\w\s\*]*\w\s*\(.*\)\s*(\{.*)?$")
+RE_FUNC_LOOSE = re.compile(r"^\w[\w\s\*]*\s*\(.*\)\s*(\{.*)?$")
+# A function PROTOTYPE (declaration, no body) with a spec pending: the
+# spec would silently attach to the NEXT definition.  Reject.
+RE_PROTOTYPE = re.compile(r"^\w[\w\s\*]*\s*\([^)]*\)\s*;\s*$")
 NON_FUNC_WORDS = {"if", "while", "for", "switch", "return", "else", "do"}
 
 # Spec-language discipline: C variables/params are written `c:<name>` in
@@ -439,6 +467,12 @@ def parse_c(path):
                     else texts[0]
             specs.append((m.group(2), param_names(m.group(3), m.group(2)), sp))
             pending = {}
+        elif pending and line.split() and \
+                line.split()[0] not in NON_FUNC_WORDS and \
+                RE_PROTOTYPE.match(line):
+            sys.exit(f"{path}: spec followed by a PROTOTYPE, not a function "
+                     f"definition (spec would silently attach to the next "
+                     f"definition): {raw.strip()}")
         elif pending and line.split() and \
                 line.split()[0] not in NON_FUNC_WORDS and \
                 RE_FUNC_LOOSE.match(line):
@@ -674,6 +708,7 @@ def main():
             specs, fusings = parse_c(cpath)
             for u in fusings:
                 if u not in usings:
+                    check_vocab(u)
                     usings.append(u)
             nspecs += len(specs)
             audit_names += emit_specs(spec_out, cpath, f"{stem}M", specs,

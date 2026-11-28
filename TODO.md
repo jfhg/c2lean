@@ -34,3 +34,14 @@ Design rule if/when built: the selector MUST bind both the interpreter
 AND the spec-vocabulary meanings together.  Same spec text silently
 meaning different things under different runners is exactly the qsort
 trap; switching one without the other reintroduces it.
+
+## Open (from second external review, 2026-11)
+
+- **leanchecker recheck**: the audit can still be bypassed by
+  `set_option debug.skipKernelTC true` or a metaprogram `addDecl`.
+  Running `leanchecker` over the built oleans closes this.
+- **STRICT mode** (specs without proofs fail the build): deliberately
+  dropped with the Makefile strip-down; revisit if the board grows.
+- **UB/poison semantics** (`nsw`, shifts >= 32, oob gep -> Res.err),
+  `modifies` (parsed, ignored), well-formedness baked into generated
+  statements, CI (GitHub Actions: make + make calibrate).

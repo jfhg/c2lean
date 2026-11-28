@@ -11,7 +11,7 @@
 # Everything generated lives under build/ (gitignored); the source tree
 # is purely handwritten Lean.  `lake` must run from the repo root.
 
-PY ?= python
+PY ?= python3
 SRC := $(wildcard *.c)
 .DEFAULT_GOAL := all   # (explicit: `gen` must not become the default)
 
@@ -33,3 +33,7 @@ all: gen proofs
 
 clean:
 	rm -rf build Proofs.lean
+
+calibrate:
+	@$(PY) ../tools/jit_check.py
+	@cd .. && lake build Calibrate

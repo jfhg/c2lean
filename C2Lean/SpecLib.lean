@@ -23,6 +23,9 @@ namespace Spec
     skeleton). -/
 abbrev WordAt := Nat → Nat
 
+/-- The word of array `a` at index `i` (machine-level addressing helper). -/
+def getAt (w : WordAt) (a i : Nat) : Nat := w (a + 4 * i)
+
 /-- Caller-provided arrays must live below the frame region (addresses
     < 1024 are never touched by `alloca`), so `n` words at `a` are
     in-bounds iff they stay below 1024. -/
