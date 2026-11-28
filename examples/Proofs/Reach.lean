@@ -159,6 +159,15 @@ theorem Reach.br_f {mod : Module} {fn lbl : String} {prev : Option String} {c : 
   refine Reach.step _ _ _ ?_ h
   simp only [stepOne, hc, beq_self_eq_true, ite_true, hl]
 
+theorem Reach.jump {mod : Module} {fn lbl : String} {prev : Option String} {t : String}
+    {e : Env} {m : Mem} {k : Cont} {is : List Instr} {tm : Term} {D : Config → Prop}
+    (hl : (mod.lookup fn).bind (fun g => g.blocks.lookup t) = some (is, tm))
+    (h : Reach mod ⟨fn, t, some lbl, is, tm, e, m, k⟩ D) :
+    Reach mod ⟨fn, lbl, prev, [], Term.jump t, e, m, k⟩ D := by
+  refine Reach.step _ _ _ ?_ h
+  show stepOne mod ⟨fn, lbl, prev, [], Term.jump t, e, m, k⟩ = _
+  simp only [stepOne, hl]
+
 def _root_.Ll.Instr.isCall : Instr → Bool
   | Instr.call _ _ _ => true
   | Instr.callv _ _ => true
@@ -193,6 +202,6 @@ syntax "run" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| run $[[$xs,*]]?) => do
     let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · rfl)); try nrm [$xs,*])))
+    `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.jump; · rfl) | (apply Reach.step_i rfl; · rfl)); try nrm [$xs,*])))
 
 end C2Lean
