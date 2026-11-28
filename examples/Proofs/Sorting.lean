@@ -1,4 +1,5 @@
 import C2Lean.Programs
+import Specs.Qsort
 
 /-!
   # DFCC-style sorting specification for the compiled `quickSort`

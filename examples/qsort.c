@@ -1,3 +1,5 @@
+//@ using Specs.Qsort;
+
 //@ requires c:a < m₀.next && c:b < m₀.next;
 //@ ensures  cur (c:a) == old (c:b) && cur (c:b) == old (c:a);
 void swap(int* a, int* b) {

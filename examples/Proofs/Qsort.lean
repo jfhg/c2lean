@@ -1,5 +1,6 @@
 import C2Lean.Programs
 import Proofs.Reach
+import Specs.Qsort
 /-!
 # `sort_cspec` for qsort.c — refutation and corrected proof
 
