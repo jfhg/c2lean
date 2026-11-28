@@ -59,12 +59,6 @@ end DijP
 namespace Dijkstra
 open Ll C2Lean DijP
 
-/-- Admissible inputs, stated for the graph restricted to the `V` real vertices
-    (no phantom-edge clause needed: `Wv` has no phantom edges by construction). -/
-def GraphAtV (V : Nat) (m₀ : Mem) : Prop :=
-  (∀ u v, u < V → v < V → Wv m₀ V u v ≤ 1000) ∧
-  (∀ v, v < V → ∃ d, IsDist (Wv m₀ V) 0 v d)
-
 /-- **Correctness for every `1 ≤ V ≤ 15`.**  Changes w.r.t. `dijkstra_correct_type`:
     the weight function is `Wv` (= `Wm` guarded by `u, v < V`) and
     `1024 ≤ m₀.next` (frames above the caller's arrays). -/

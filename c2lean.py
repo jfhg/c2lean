@@ -360,7 +360,7 @@ def convert_function(f):
 # Spec text is spliced VERBATIM into Lean skeletons — no translation to trust.
 # ---------------------------------------------------------------------------
 
-RE_SPEC = re.compile(r"//@\s*(requires|ensures|modifies)\s+(.*?)\s*;?\s*$")
+RE_SPEC = re.compile(r"//@\s*(requires|ensures|modifies|using)\s+(.*?)\s*;?\s*$")
 RE_FUNC = re.compile(r"^([A-Za-z_]\w*\s+)+\*?\s*(\w+)\s*\(([^)]*)\)\s*\{")
 # `__attribute__((...))` between the return type and the name breaks the
 # one-line signature pattern; strip it before matching.
@@ -395,13 +395,26 @@ def param_names(arglist, fname):
     return names
 
 def parse_c(path):
-    """Collect (fname, params, {requires|ensures|modifies}) in source order."""
-    specs, pending = [], {}
+    """Collect (fname, params, {requires|ensures|modifies}) in source order,
+    plus the set of `using` module imports the specs need."""
+    specs, pending, usings = [], {}, []
     for raw in open(path):
         m = RE_SPEC.search(raw)
         if m:
             key, val = m.group(1), m.group(2)
-            pending.setdefault(key, []).append(val)
+            if key == "using":
+                mod = val.rstrip(";").strip()
+                if not re.fullmatch(r"[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*", mod):
+                    sys.exit(f"{path}: `using` expects a dotted Lean module "
+                             f"name, got: {val}")
+                if mod not in usings:
+                    usings.append(mod)
+                continue
+            # `Prop ` marker: this clause is Prop-valued (no Bool cast).
+            isprop = val.startswith("Prop ")
+            if isprop:
+                val = val[len("Prop "):]
+            pending.setdefault(key, []).append((isprop, val))
             continue
         line = RE_ATTR.sub("", raw)
         if line != raw:
@@ -413,8 +426,17 @@ def parse_c(path):
             # Multiple `requires` (or `ensures`) lines are conjunctions.
             # Joining with a bare space once produced `SumAt old c_a c_n < 5`
             # -- which type-checks and means something else entirely.
-            sp = {k: ("(" + ") && (".join(v) + ")") if len(v) > 1 else v[0]
-                  for k, v in pending.items()}
+            sp = {}
+            for k, clauses in pending.items():
+                flags = {p for p, _ in clauses}
+                if len(flags) > 1:
+                    sys.exit(f"{path}: `{k}` mixes Prop and Bool clauses; "
+                             f"mark them consistently")
+                sp[k + "_prop"] = bool(flags.pop())
+                texts = [t for _, t in clauses]
+                joiner = " ∧ " if sp.get(k + "_prop") else " && "
+                sp[k] = ("(" + joiner.join(texts) + ")") if len(texts) > 1 \
+                    else texts[0]
             specs.append((m.group(2), param_names(m.group(3), m.group(2)), sp))
             pending = {}
         elif pending and line.split() and \
@@ -426,7 +448,7 @@ def parse_c(path):
     if pending:
         sys.exit(f"{path}: spec comment not followed by a parseable function "
                  f"definition (unsupported signature?): {pending}")
-    return specs
+    return specs, usings
 
 def emit_specs(out, cpath, mod, specs, ir_params):
     import os
@@ -489,7 +511,12 @@ def emit_specs(out, cpath, mod, specs, ir_params):
         out.append(f"  \u2200 {binders},")
         pre_binds = ("let old : WordAt := fun p => Mem.get m\u2080 p;"
                      if re.search(r"\bold\b", req) else "")
-        out.append(f"    (({pre_binds} {req} : Bool) : Prop) \u2192")
+        if sp.get("requires_prop"):
+            # NOTE: double parens — a single-paren `( ... )` right after the
+            # ∀'s binder list parses as another binder group, not a term.
+            out.append(f"    (({pre_binds} {req} : Prop)) \u2192")
+        else:
+            out.append(f"    (({pre_binds} {req} : Bool) : Prop) \u2192")
         out.append("    \u2203 (fuel result : Nat) (m : Mem),")
         out.append(f"      runModule projectM \"{fname}\" [{args}] fuel m\u2080"
                    f" = Res.val result m")
@@ -497,7 +524,10 @@ def emit_specs(out, cpath, mod, specs, ir_params):
                  if re.search(r"\bcur\b", ens) else "")
         old_b = ("let old : WordAt := fun p => Mem.get m\u2080 p;\n          "
                  if re.search(r"\bold\b", ens) else "")
-        out.append(f"      \u2227 (({cur_b}{old_b}({ens} : Bool)) : Prop)")
+        if sp.get("ensures_prop"):
+            out.append(f"      \u2227 ({cur_b}{old_b}({ens} : Prop))")
+        else:
+            out.append(f"      \u2227 (({cur_b}{old_b}({ens} : Bool)) : Prop)")
         out.append("")
         names.append(f"{fname}_cspec")
     return names
@@ -591,6 +621,7 @@ def main():
         else:
             inputs.append((p, None, p))
     prog, spec_out = [], []
+    usings = []
     nspecs = 0
     audit_names = []
     defined, module_names = {}, []
@@ -640,7 +671,10 @@ def main():
                          os.path.join("examples", base + ".c"))
              if os.path.exists(c)), None)
         if cpath:
-            specs = parse_c(cpath)
+            specs, fusings = parse_c(cpath)
+            for u in fusings:
+                if u not in usings:
+                    usings.append(u)
             nspecs += len(specs)
             audit_names += emit_specs(spec_out, cpath, f"{stem}M", specs,
                                       ir_params)
@@ -667,8 +701,10 @@ def main():
         prog.append("")
     progtxt = ("-- GENERATED by c2lean.py from " + ", ".join(paths)
                + " -- do not edit\n"
-               "import C2Lean.Semantics.Flat32\nimport C2Lean.SpecLib\n\n"
-               "namespace C2Lean\nopen Ll Spec\n\n"
+               + ("import C2Lean.Semantics.Flat32\nimport C2Lean.SpecLib\n"
+                  + "".join(f"import {u}\n" for u in usings)
+                  + "set_option autoImplicit false\n\n")
+               + "namespace C2Lean\nopen Ll Spec\n\n"
                + "\n".join(prog) + "\n"
                + "\n".join(spec_out) + "\nend C2Lean\n")
     # The audit is a *gate*, not a report.  For every spec proof constant it

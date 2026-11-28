@@ -1,4 +1,5 @@
 import C2Lean.Programs
+import C2Lean.Specs.Dijkstra
 /-!
 # Dijkstra correctness — vocabulary + (retired) naive statement
 
@@ -29,28 +30,6 @@ algorithm.
 
 namespace Dijkstra
 open C2Lean Ll
-
-/-- Edge weight matrix: `W u v = 0` means no edge `u → v`. -/
-abbrev W := Nat → Nat → Nat
-
-/-- `Walk W src vs` — `vs` is a walk from `src`, stored in reverse:
-    `vs = [v, ..., src]`, consecutive `u :: vs` carrying edge `u → v`. -/
-inductive Walk : W → Nat → List Nat → Prop where
-  | single (W : W) (s : Nat) : Walk W s [s]
-  | extend {W : W} {s u v : Nat} {vs : List Nat}
-      (h : Walk W s (u :: vs)) (huv : W u v > 0) : Walk W s (v :: u :: vs)
-
-/-- Total weight of a reversed walk. -/
-def walkWeight (W : W) : List Nat → Nat
-  | [] => 0
-  | [_] => 0
-  | a :: b :: t => W b a + walkWeight W (b :: t)
-
-/-- `d` is the shortest-path distance from `src` to `v`: attained by some
-    walk and a lower bound for all walks. -/
-def IsDist (W : W) (src v d : Nat) : Prop :=
-  (∃ vs : List Nat, Walk W src vs ∧ vs.head? = some v ∧ walkWeight W vs = d) ∧
-  (∀ vs : List Nat, Walk W src vs → vs.head? = some v → d ≤ walkWeight W vs)
 
 /-- The graph encoded in memory, as a matrix. -/
 def Wm (m₀ : Mem) (V : Nat) : W := fun u v => m₀.get (4 * (V * u + v))

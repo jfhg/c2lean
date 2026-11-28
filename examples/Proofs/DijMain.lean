@@ -3,15 +3,6 @@ import Proofs.DijGraph
 namespace DijP
 open Ll C2Lean Dijkstra
 
-/-- The graph restricted to the `V` real vertices. -/
-def Wv (m₀ : Mem) (V : Nat) : Dijkstra.W :=
-  fun u v => if u < V ∧ v < V then m₀.get (4 * (V * u + v)) else 0
-
-theorem Wv_pos {m₀ : Mem} {V u v : Nat} (h : Wv m₀ V u v > 0) : u < V ∧ v < V := by
-  unfold Wv at h; split at h
-  · assumption
-  · omega
-
 /-- Memory at the start of the relaxation loop. -/
 def M0r (M1 : Mem) (N S0 u : Nat) : Mem :=
   Mem.set (Mem.set (Mem.set M1 (N + 28) u) (4 * u + S0) 1) (N + 32) 0
