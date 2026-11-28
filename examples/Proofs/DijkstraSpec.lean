@@ -1,5 +1,5 @@
 import C2Lean.Programs
-import C2Lean.Specs.Dijkstra
+import Specs.Dijkstra
 /-!
 # Dijkstra correctness — vocabulary + (retired) naive statement
 

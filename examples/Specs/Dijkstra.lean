@@ -1,11 +1,12 @@
 import C2Lean.Semantics.Flat32
 /-!
-# Dijkstra spec vocabulary (linked via `//@ using C2Lean.Specs.Dijkstra;`)
+# Dijkstra spec vocabulary (linked from dijkstra.c via `//@ using Specs.Dijkstra;`)
 
 The propositions `dijkstra.c` states in its `//@` comments are applications
 of the definitions here.  Layering rule: a `using`-ed vocabulary module may
 import the machine (`Flat32`) and the spec library, but NEVER the generated
 `C2Lean.Programs` — the generated file imports THIS module.
+Lives under examples/Specs/, NOT in the C2Lean kernel library.
 
 Moved here (from `Proofs/DijkstraSpec.lean` and the proof files) so that
 the generated spec, the hand-written mountain proof, and any prover kit

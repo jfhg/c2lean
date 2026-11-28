@@ -6,7 +6,7 @@ import Proofs.DijFinal
 
   `dijkstra_cspec_type` was generated from the `//@` comments in
   `dijkstra.c`; its pre/post conditions are the named Props
-  `Dijkstra.dij_pre` / `dij_post` (`C2Lean/Specs/Dijkstra.lean`).
+  `Dijkstra.dij_pre` / `dij_post` (`examples/Specs/Dijkstra.lean`).
   The layout convention lives in `dij_pre` as equalities, so the
   generated call site (with symbolic pointer parameters) specializes to
   the pinned layout of `dijkstra_correct_fixed` by rewriting.

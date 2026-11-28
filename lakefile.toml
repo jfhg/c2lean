@@ -5,6 +5,14 @@ defaultTargets = ["C2Lean", "Generated", "Examples"]
 [[lean_lib]]
 name = "C2Lean"
 
+# Per-project spec vocabularies (linked from C files via `//@ using`).
+# NOT part of the C2Lean kernel: the kernel is the machine + SpecLib;
+# every C corpus brings its own mathematics.
+[[lean_lib]]
+name = "Specs"
+srcDir = "examples"
+globs = ["Specs.**"]
+
 [[lean_lib]]
 name = "Generated"
 srcDir = "examples/build"

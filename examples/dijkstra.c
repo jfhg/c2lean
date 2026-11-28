@@ -12,7 +12,7 @@ int minDistance(int dist[], int sptSet[], int V) {
     return min_index;
 }
 
-//@ using C2Lean.Specs.Dijkstra;
+//@ using Specs.Dijkstra;
 
 //@ requires Prop Dijkstra.dij_pre c:V c:src c:graph c:dist c:sptSet m₀;
 //@ ensures Prop Dijkstra.dij_post c:V c:dist m₀ cur;
