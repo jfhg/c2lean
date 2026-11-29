@@ -204,4 +204,56 @@ macro_rules
     let xs := xs.map (·.getElems) |>.getD #[]
     `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · rfl)); try nrm [$xs,*])))
 
+/-! ## Corpus-parameterized stepping (the template)
+
+`nrm`/`runI`/`brn`/`brt`/`run` hardcode the qsort corpus (its function unfolds
+plus the word-arithmetic variants that its `omega`-discharged side goals need).
+That hardcoding is the ONLY reason `DijInfra.lean` had to duplicate the whole
+interface above under new names. The `F` family takes the corpus-specific part
+as an explicit FIRST bracket list, so one shared interface serves every corpus:
+
+- qsort:     `nrmF [swapF, partitionF, quickSortF, sortF, w32_add,
+                    Int.reduceLT, Nat.reduceLT, Nat.reduceBEq, decide_eq_true_eq] [facts]`
+- dijkstra:  `nrmF [minDistanceF, dijkstraF, w32_add', w32_mul, beq_iff_eq] [facts]`
+- xtea:      `nrmF [xteaF, encryptF, decryptF, w32_idem, w32_idem_add, w32_idem_sub,
+                    w32_add_sub, hD31, hDD, Int.reduceAdd, Int.reduceSub, Nat.reduceMod,
+                    Nat.reduceMul, Nat.zero_add, Int.reduceMul, w32_nat_add] [facts]`
+
+The second bracket list carries the local frame facts (slot equalities, address
+inequalities) exactly as before. New proofs should use this family; the
+qsort-calibrated originals stay frozen because the tuned proofs are sensitive
+to the exact simp set.
+-/
+
+syntax "nrmF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| nrmF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    let all := ps.getElems ++ fs
+    `(tactic| simp (disch := omega) only [Mem.get_set_eq', Mem.get_set_ne', blkCfg, List.lookup, evOperand, Env.get_set', Env.get_cons, Env.get_nil, roundup4_4, Nat.add_assoc, Nat.reduceAdd, reduceIte, String.reduceEq, String.reduceBEq, beq_self_eq_true, Bool.false_eq_true, ite_true, ite_false, Mem.get_withNext, Mem.set_next, List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_sub, w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero, gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false, $all,*])
+
+syntax "brtF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| brtF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    `(tactic| (apply Reach.br_t; (focus (nrmF [$ps,*] [$fs,*]; done)); (focus rfl)))
+
+syntax "runIF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| runIF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    `(tactic| ((try nrmF [$ps,*] [$fs,*]); repeat ((apply Reach.step_i rfl; · rfl); try nrmF [$ps,*] [$fs,*])))
+
+syntax "brnF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| brnF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    `(tactic| ((first | (apply Reach.br_t; (focus (nrmF [$ps,*] [$fs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrmF [$ps,*] [$fs,*]; done)); (focus rfl))); try nrmF [$ps,*] [$fs,*]))
+
+syntax "runF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| runF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    `(tactic| ((try nrmF [$ps,*] [$fs,*]); repeat ((first | (apply Reach.br_t; (focus (nrmF [$ps,*] [$fs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrmF [$ps,*] [$fs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · rfl)); try nrmF [$ps,*] [$fs,*])))
+
 end C2Lean
