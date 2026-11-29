@@ -78,7 +78,7 @@ RE_STORE = re.compile(r"^store (?:i32|ptr) (%[-\w.]+|@[-\w.]+|-?\d+), ptr (%[-\w
 #        i64 %idx  |  i64 0, i64 %idx
 RE_GEP = re.compile(
     r"^(%[-\w.]+) = getelementptr(?: (?:inbounds|nuw|exact))*"
-    r" (?:\[([0-9]+) x i32\]|i32), ptr (%[-\w.]+|@[-\w.]+|-?\d+), "
+    r" (?:\[([0-9]+) x i32\]|i32|i8), ptr (%[-\w.]+|@[-\w.]+|-?\d+), "
     r"i(?:32|64) (%[-\w.]+|@[-\w.]+|-?\d+)(?:, i(?:32|64) (%[-\w.]+|@[-\w.]+|-?\d+))?"
     r"(?=[,\s]|$)")
 #   %d = sext|zext [nneg] i32 %x to i64  |  %d = trunc [nuw] i64 %x to i32
@@ -328,8 +328,18 @@ def convert_function(f):
                     idx = m.group(5)
                 else:
                     idx = m.group(4)
-                instrs.append(f'  Ll.Instr.gep "{m.group(1)[1:]}" '
-                              f'{tok_operand(m.group(3))} {tok_operand(idx)}')
+                if " i8," in txt:
+                    # byte-scaled gep: `-O1` emits `gep i8, ptr %p, i64 K`
+                    # for fixed field offsets.  Scale 1, so a constant K is
+                    # plain address arithmetic — emit `add`, not `gep`
+                    # (the machine's `gep` hardcodes the i32 scale of 4).
+                    if not re.fullmatch(r"-?\d+", idx):
+                        sys.exit(f"unsupported gep (nonconstant i8 index): {txt}")
+                    instrs.append(f'  Ll.Instr.bin BinOp.add "{m.group(1)[1:]}" '
+                                  f'{tok_operand(m.group(3))} (Ll.Operand.imm {int(idx) % 2**32})')
+                else:
+                    instrs.append(f'  Ll.Instr.gep "{m.group(1)[1:]}" '
+                                  f'{tok_operand(m.group(3))} {tok_operand(idx)}')
             elif i.opcode in ("sext", "zext", "trunc"):
                 m = RE_CAST.match(txt)
                 if not m:

@@ -1,3 +1,4 @@
+//@ optimize O1;
 /*
  * XTEA (eXtended Tiny Encryption Algorithm), Needham & Wheeler 1997.
  * 32-round Feistel block cipher, 64-bit block / 128-bit key, operating on
