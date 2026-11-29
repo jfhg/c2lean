@@ -161,3 +161,54 @@ Human (the actual verification work): the loop invariant and its
 re-establishment (`hinv'`), the bridge lemmas connecting memory cells to the
 mathematical objects in the spec, and the calibration/counterexample work that
 tells you the spec is the right spec.
+
+## The `-O1` shape: register loops
+
+At `-O1` (marker `//@ optimize O1;`), mem2reg moves loop state into phi
+nodes. This changes the proof shape qualitatively — see `Sum.lean` and
+`Xtea.lean` for the two worked examples.
+
+- Loop state lives in registers, not slots. The invariant is a set of
+  `E.get "r" = <math>` facts about the phi registers; there is no frame,
+  no `FEnv`/`FMem`, and no store-tracking inside the loop.
+- Stepping a phi header reduces with the corpus lemmas `evPhi` plus
+  `List.lookup` reductions; pass the phi facts to the branch tactics
+  (`xbrt [hphi]`) so the branch condition fires.
+- `-O1` corpora need arithmetic normalization in the simp set that the
+  `-O0` proofs never needed: `Nat.zero_add` (gep emits `index + base`),
+  `Nat.reduceMul`, `Int.reduceGT/Int.reduceLT`, `Nat.reduceLT`,
+  `beq_iff_eq`, `Int.add_zero`, `Int.zero_add`. `omega` treats
+  `m₀.get (0 + c_a)` and `m₀.get c_a` as different atoms; normalize in
+  `nrmF`, not in `omega`.
+- Prove loop lemmas by induction on the *remaining trip count*
+  `t = N - i` (or strong induction on it). Exit case `i = N-1` splits
+  with `by_cases hex : i = N-1; subst hex`; the branch condition after
+  stepping reduces to a concrete comparison on the phi counter.
+
+## Traps found building the XTEA proof
+
+- **Never put `E'.get "r" = E.get "r"` (lookups on the loop's own stepped
+  env) inside a `∀`-quantified continuation hypothesis.** Checking the
+  induction application against it forces whnf of the stepped env term
+  for every register: one application went from 20 s to 9 min. Pass the
+  *concrete* value as a parameter (`a0 : Nat`, hypothesis
+  `E.get "0" = a0`) and require `E'.get "0" = a0` in the continuation;
+  the fallthrough side goals then close by plain `xnrm`.
+- **Literal bridges for `w32` arithmetic.** `Int.reduceMul` does not fire
+  on `(1 : Int) * DD`-style cast products, and `decide`/whnf on
+  `w32`-sized `Int.emod` can hit the recursion limit. State bridge
+  lemmas (`hD31 : 683130215 = w32 (31 * DD)`, `hS1`, `hT1`) and prove
+  them through `w32_eq_of_emod_eq` + `decide` on the `Int` congruence,
+  or `show` + `w32_nat`. Avoid `congr 1` on `w32` terms entirely.
+- **`rw` picks the first match.** `rw [encState_succ]` on a goal with
+  `encState 31` and `encState 32` instantiated `i := 30` at the first
+  site. Instantiate explicitly: `rw [encState_succ k0 k1 k2 k3 v0 v1 31]`.
+- **`exact` needs defeq, and defeq sees unreduced `x + 0`.** When a
+  register fact is stated with the mathematical function (`F x 0 k0 k1`)
+  but the machine emits the unfolded form, `exact` can fail where
+  `rw [← lemma]` followed by the stepping tactic succeeds.
+- **Blocks that reload from memory** (XTEA's block 37 reloads the key
+  after storing the ciphertext) need a memory-agreement fact
+  (`M' = M`, discharged by `rfl` because the loop is pure) in the
+  continuation hypothesis, plus address facts for every pointer register
+  the block reads (`v`, `v+4`, `k`, `k+4`, `k+8`, `k+12`).
