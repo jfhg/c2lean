@@ -21,17 +21,14 @@ theorem twice_cspec : twice_cspec_type := by
   rw [w32_add c_x c_x (by omega)]
   omega  -- c_x + c_x = 2 * c_x
 
--- `h3` is consumed discharging a `get_set_other` side condition, but the
--- unused-simp-args linter cannot see through `simp`'s rewrite scheduling.
-set_option linter.unusedSimpArgs false in
+-- The frame slots are machine literals now (`FRAME0`, `FRAME0 + 8`), so
+-- slot-inequality side conditions decide themselves.
 theorem addtwice_cspec : addtwice_cspec_type := by
   intro c_a c_b m₀ hpre
   simp at hpre
   refine ⟨40, _, _, rfl, ?_⟩
   simp [addtwiceF, twiceF, Env.set, List.zip, evOperand, roundup4]
-  have h3 : ¬(m₀.next = m₀.next + 4 + 4) := by omega
-  simp [evBin, h3, Mem.next_set, Mem.get_set_same, Mem.get_set_other,
-        Mem.get_of_next_update]
+  simp [evBin, Mem.next_set, Mem.get_set_same, Mem.get_set_other, Mem.get_of_next_update]
   rw [w32_add c_a c_a (by omega), w32_add c_b c_b (by omega),
       w32_add (c_a + c_a) (c_b + c_b) (by omega)]
   omega

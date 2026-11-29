@@ -32,7 +32,7 @@ theorem relaxV_eq {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 1024 ≤ N) (hV1 : 1 
   rw [r1 w hw, r2 w hw, r2 u hu, r3 u w hu hw]
 
 theorem round_facts {M M1 M' : Mem} {N V Q D0 S0 u c : Nat} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
-    (g : ∀ p, p < N + 36 → M1.get p = M.get p) (hn1 : M1.next = M.next + 24)
+    (g : ∀ p, p < N + 36 → M1.get p = M.get p) (hn1 : M1.next = M.next)
     (hn' : M'.next = (M0r M1 N S0 u).next)
     (hrel : ∀ w, w < V → M'.get (4 * w + D0) = relaxV (M0r M1 N S0 u) V D0 S0 u w)
     (hfr' : ∀ p, p < N → (∀ w, w < V → p ≠ 4 * w + D0) → M'.get p = (M0r M1 N S0 u).get p) :

@@ -1,5 +1,11 @@
 # TODO
 
+- Stack-overflow check for `alloca` (deferred from "machine owns the
+  stack"): a per-alloca `if next + sz ≤ 2^32` guard would block `rfl`
+  stepping of entry blocks under opaque caller memories (the `if` is
+  stuck when `m.next` is a variable).  Needs a hypothesis-passing design
+  in the call lemmas, or a `bmod`-style bump.  Not urgent: wrapping
+  requires ~2 GiB of frames, unreachable under any realistic fuel.
 - Auto-discover spec statements in the audit (scan the environment for
   `*_cspec_type` instead of the hardcoded name list) — attempted and parked.
 - Spec `c:` scoping discipline: live with it, decide later (history in the

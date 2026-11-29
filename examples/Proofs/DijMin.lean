@@ -108,10 +108,10 @@ theorem md_call {fn lbl : String} {prev : Option String} {d : String} {o0 o1 o2 
     (hN : 1024 ≤ m.next) (hV : V ≤ 15) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 1024)
     (hD : ∀ w, w < V → m.get (4 * w + D0) ≤ 2147483647)
     (hex : ∃ w, w < V ∧ m.get (4 * w + S0) = 0)
-    (h : ∀ m' u, m'.next = m.next + 24 → (∀ p, p < m.next → m'.get p = m.get p) → u < V →
+    (h : ∀ (Mp : Mem) u, Mp.next = m.next → (∀ p, p < m.next → Mp.get p = m.get p) → u < V →
       m.get (4 * u + S0) = 0 →
       (∀ w, w < V → m.get (4 * w + S0) = 0 → m.get (4 * u + D0) ≤ m.get (4 * w + D0)) →
-      Reach projectM ⟨fn, lbl, prev, r, tm, Env.set e d u, m', k⟩ D) :
+      Reach projectM ⟨fn, lbl, prev, r, tm, Env.set e d u, Mp, k⟩ D) :
     Reach projectM ⟨fn, lbl, prev, Instr.call d "minDistance" [o0, o1, o2] :: r, tm, e, m, k⟩ D := by
   apply Reach.step'
   · rfl
@@ -135,6 +135,9 @@ theorem md_call {fn lbl : String} {prev : Option String} {d : String} {o0 o1 o2 
   obtain ⟨w, hw, hsw⟩ := hex
   rcases hI with ⟨hall, _, _⟩ | ⟨hi, hsi, _, hmin⟩
   · exact absurd hsw (hall w hw)
-  · exact h M' idx (by rw [sN]) hfr hi hsi hmin
+  · refine h _ idx rfl ?_ hi hsi hmin
+    intro p hp
+    rw [Mem.get_of_next_update]
+    exact hfr p (by omega)
 
 end DijP

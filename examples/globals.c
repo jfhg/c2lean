@@ -1,7 +1,7 @@
 int counter = 0;
 int table[4] = {10, 20, 30, 40};
 
-//@ requires c:i < 4 && m₀.next < 1048576;
+//@ requires c:i < 4;
 //@ ensures  result == getAt old table c:i;
 int get(int i) { return table[i]; }
 

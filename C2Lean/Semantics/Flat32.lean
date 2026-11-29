@@ -130,8 +130,32 @@ structure Mem where
   next  : Nat
 deriving DecidableEq, Repr
 
-/-- Fresh frame: empty memory, frame starts at byte 1024. -/
+/-- Empty caller memory.  `next` is irrelevant for module runs: `runModule`
+    starts frames at `FRAME0` regardless (`Mem.atStart`). -/
 def Mem.empty : Mem := { cells := [], next := 1024 }
+
+/-! ### The machine owns the stack
+
+`runModule` starts `alloca` frames at `FRAME0`, *ignoring* `m₀.next`.
+Caller data lives below `FRAME0`; frames grow up from there.  This is how
+real processes work (the OS picks the stack, not the caller), and it makes
+the frame/caller overlap class of spec bugs unrepresentable: no spec needs a
+`1024 ≤ m₀.next`-style hypothesis, and callee frame addresses are machine
+literals, not `m₀.next`-relative.
+
+On return the frame is *popped*: `Cont.retTo` carries the caller's `next`
+and `ret`/`retv` restore it, so stack use is bounded by call depth (and
+sibling calls reuse the frame region, as in real code).
+-/
+def FRAME0 : Nat := 2^31
+
+/-- `omega` treats the `FRAME0` def as an atom; this bridge lets it see the
+    literal. -/
+theorem FRAME0_val : FRAME0 = 2147483648 := rfl
+
+/-- Memory as `runModule` sees it: the caller's cells, the machine's frame
+    start. -/
+def Mem.atStart (m : Mem) : Mem := { m with next := FRAME0 }
 
 def Mem.cellsGet : List (Nat × Nat) → Nat → Nat
   | [], _ => 0
@@ -146,6 +170,12 @@ def Mem.get (m : Mem) (a : Nat) : Nat := Mem.cellsGet m.cells a
 
 def Mem.set (m : Mem) (a : Nat) (v : Nat) : Mem :=
   { m with cells := Mem.cellsSet m.cells a v }
+
+-- Projections of `atStart` reduce to literals; without these, `simp` leaves
+-- `m₀.atStart.next` as an atom and proof terms stay needlessly large.
+@[simp] theorem Mem.next_atStart (m : Mem) : m.atStart.next = FRAME0 := rfl
+@[simp] theorem Mem.cells_atStart (m : Mem) : m.atStart.cells = m.cells := rfl
+@[simp] theorem Mem.get_atStart (m : Mem) (a : Nat) : m.atStart.get a = m.get a := rfl
 
 @[simp] theorem Mem.cellsGet_nil (a : Nat)
     : Mem.cellsGet ([] : List (Nat × Nat)) a = 0 := rfl
@@ -436,10 +466,11 @@ Calls *transfer* memory to the callee and back (that is what makes
 /-- A module: named functions (first match wins). -/
 @[reducible] def Module : Type := List (String × Func)
 
-/-- What to do with the value/memory a call returns to. -/
+/-- What to do with the value/memory a call returns to.  `next` is the
+    caller's frame bump pointer, restored when the frame is popped. -/
 inductive Cont : Type where
   | top : Cont
-  | retTo (fn : String) (lbl : String) (prev : Option String)
+  | retTo (next : Nat) (fn : String) (lbl : String) (prev : Option String)
       (rest : List Instr) (tm : Term) (e : Env) (d : String) (cont : Cont) : Cont
 
 /-- Machine configuration: current function/block, remaining
@@ -511,7 +542,7 @@ def stepOne (mod : Module) (c : Config) : StepR :=
           | some g =>
               match g.blocks with
               | (l0, (is0, t0)) :: _ =>
-                  StepR.cont { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip (args.map (evOperand c.e)), m := c.m, cont := Cont.retTo c.fn c.lbl c.prev r c.tm c.e d c.cont }
+                  StepR.cont { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip (args.map (evOperand c.e)), m := c.m, cont := Cont.retTo c.m.next c.fn c.lbl c.prev r c.tm c.e d c.cont }
               | [] => StepR.err ("function " ++ fn ++ " has no blocks")
           | none => StepR.err ("unknown function " ++ fn)
       | Instr.callv fn args =>
@@ -519,7 +550,7 @@ def stepOne (mod : Module) (c : Config) : StepR :=
           | some g =>
               match g.blocks with
               | (l0, (is0, t0)) :: _ =>
-                  StepR.cont { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip (args.map (evOperand c.e)), m := c.m, cont := Cont.retTo c.fn c.lbl c.prev r c.tm c.e "void" c.cont }
+                  StepR.cont { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip (args.map (evOperand c.e)), m := c.m, cont := Cont.retTo c.m.next c.fn c.lbl c.prev r c.tm c.e "void" c.cont }
               | [] => StepR.err ("function " ++ fn ++ " has no blocks")
           | none => StepR.err ("unknown function " ++ fn)
   | [] =>
@@ -528,13 +559,13 @@ def stepOne (mod : Module) (c : Config) : StepR :=
           let v := evOperand c.e o
           match c.cont with
           | Cont.top => StepR.fin v c.m
-          | Cont.retTo fn lbl prev rest tm e d cont =>
-              StepR.cont { fn := fn, lbl := lbl, prev := prev, rest := rest, tm := tm, e := Env.set e d v, m := c.m, cont := cont }
+          | Cont.retTo n fn lbl prev rest tm e d cont =>
+              StepR.cont { fn := fn, lbl := lbl, prev := prev, rest := rest, tm := tm, e := Env.set e d v, m := { c.m with next := n }, cont := cont }
       | Term.retv =>
           match c.cont with
           | Cont.top => StepR.fin 0 c.m
-          | Cont.retTo fn lbl prev rest tm e _ cont =>
-              StepR.cont { fn := fn, lbl := lbl, prev := prev, rest := rest, tm := tm, e := e, m := c.m, cont := cont }
+          | Cont.retTo n fn lbl prev rest tm e _ cont =>
+              StepR.cont { fn := fn, lbl := lbl, prev := prev, rest := rest, tm := tm, e := e, m := { c.m with next := n }, cont := cont }
       | Term.jump l =>
           match (mod.lookup c.fn).bind (fun g => g.blocks.lookup l) with
           | some (is, t) => StepR.cont { c with lbl := l, prev := some c.lbl, rest := is, tm := t }
@@ -563,7 +594,12 @@ def runModule (mod : Module) (fn : String) (args : List Nat)
       match g.blocks with
       | [] => Res.err "function has no blocks"
       | (l0, (is0, t0)) :: _ =>
-          runM fuel mod { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip args, m := m, cont := Cont.top }
+          runM fuel mod { fn := fn, lbl := l0, prev := none, rest := is0, tm := t0, e := g.params.zip args, m := m.atStart, cont := Cont.top }
+
+/-- The machine owns the stack: `m₀.next` cannot influence a module run. -/
+theorem runModule_start (mod : Module) (fn : String) (args : List Nat)
+    (fuel : Nat) (m₀ : Mem) (n : Nat) :
+    runModule mod fn args fuel m₀ = runModule mod fn args fuel { m₀ with next := n } := rfl
 
 end Ll
 

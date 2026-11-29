@@ -41,14 +41,15 @@ def GraphAt (V : Nat) (m₀ : Mem) : Prop :=
   (∀ v, v < V → ∃ d, IsDist (Wm m₀ V) 0 v d)
 
 -- NOTE (superseded): the statement below was retired once a proof existed.
--- It (a) omitted `1024 ≤ m₀.next` — with a lower `next`, alloca frames
--- clobber the caller arrays, making the claim FALSE (see DijCounter:
--- `¬ dijkstra_correct_type` is PROVED there) — and (b) its
--- phantom-edge clause `V ≤ u ∨ V ≤ v → Wm = 0` also zeroes REAL graph
+-- Its phantom-edge clause `V ≤ u ∨ V ≤ v → Wm = 0` also zeroes REAL graph
 -- cells (flat index V·0 + a = a ≥ V), degenerating every admissible
 -- graph to a star.  See DijFinal.lean: `graphAt_forces_zero` documents
--- the degeneracy; `dijkstra_correct_fixed` (guarded weights `Wv`, plus
--- `1024 ≤ m₀.next`) and `dijkstra_correct_with_next` are the theorems.
+-- the degeneracy; `dijkstra_correct_fixed` (guarded weights `Wv`) is the
+-- theorem.  It once also needed `1024 ≤ m₀.next` — with a lower `next`,
+-- alloca frames clobbered the caller arrays (the counterexample this
+-- file used to point at).  The machine now owns the stack, so that
+-- hypothesis — and the counterexample — are gone; the naive statement
+-- below is provable (see DijNaive.lean).
 
 def dijkstra_correct_type : Prop :=
   ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAt V m₀ →

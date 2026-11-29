@@ -1,5 +1,6 @@
 import C2Lean.Programs
 import Specs.Qsort
+set_option maxRecDepth 400000
 
 /-!
   # DFCC-style sorting specification for the compiled `quickSort`
@@ -126,7 +127,11 @@ theorem qsort_perm_all4 : ∀ l ∈ lists4, (out l).Perm l := by
 
 theorem swap_carr_spec (x y : Nat) :
     runModule qsortM "swap" [0, 4] 25 (carrMem [x, y]) =
-      Res.val 0 { cells := [(0, y), (4, x), (1024, 0), (1028, 4), (1032, x)],
-                  next := 1036 } := rfl
+      Res.val 0 { cells := [(0, y), (4, x), (FRAME0, 0), (FRAME0 + 4, 4), (FRAME0 + 8, x)],
+                  next := FRAME0 + 12 } := by
+  -- the symbolic run with `FRAME0`-sized literals needs a bigger heartbeat
+  -- budget than the old 1024-based layout
+  set_option maxHeartbeats 100000000 in
+  rfl
 
 end C2Lean

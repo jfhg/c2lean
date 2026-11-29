@@ -19,10 +19,10 @@ open Ll
 
 theorem dijkstra_cspec : dijkstra_cspec_type := by
   intro g d s src V m₀ hpre
-  obtain ⟨hV1, hV, hsrc, hg, hd, hs, hnext, hG⟩ := hpre
+  obtain ⟨hV1, hV, hsrc, hg, hd, hs, hG⟩ := hpre
   subst hg; subst hsrc; subst hd; subst hs
   obtain ⟨fuel, r, m, hrun, hr, hpost⟩ :=
-    Dijkstra.dijkstra_correct_fixed V m₀ hV1 hV hG hnext
+    Dijkstra.dijkstra_correct_fixed V m₀ hV1 hV hG
   exact ⟨fuel, r, m, hrun, hpost⟩
 
 end C2Lean

@@ -60,16 +60,16 @@ namespace Dijkstra
 open Ll C2Lean DijP
 
 /-- **Correctness for every `1 ≤ V ≤ 15`.**  Changes w.r.t. `dijkstra_correct_type`:
-    the weight function is `Wv` (= `Wm` guarded by `u, v < V`) and
-    `1024 ≤ m₀.next` (frames above the caller's arrays). -/
+    the weight function is `Wv` (= `Wm` guarded by `u, v < V`).
+    (The historical extra hypothesis `1024 ≤ m₀.next` is gone: the machine
+    starts frames at `FRAME0`, so frames cannot reach the caller arrays.) -/
 theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAtV V m₀ →
-    1024 ≤ m₀.next →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V] fuel m₀ =
         Res.val result m ∧
       result = 0 ∧
       (∀ v, v < V → IsDist (Wv m₀ V) 0 v (m.get (4 * V * V + 4 * v))) := by
-  intro V m₀ hV1 hV ⟨hW, hreach⟩ hN
+  intro V m₀ hV1 hV ⟨hW, hreach⟩
   let δ : Nat → Nat := fun v => if h : v < V then Classical.choose (hreach v h) else 0
   have hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v) := by
     intro v hv
@@ -82,7 +82,8 @@ theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 1
     · exact hW u v h.1 h.2
     · unfold Wv; rw [ite_eq_right h]; omega
   obtain ⟨n, d, ⟨m', hfin, hdist⟩, hrun⟩ :=
-    (dijkstra_reach V (V * V) (4 * V * V) (4 * V * V + 4 * V) m₀ hN hV1 hV rfl
+    (dijkstra_reach V (V * V) (4 * V * V) (4 * V * V + 4 * V) m₀.atStart
+      (by simp [Mem.next_atStart, FRAME0_val]) hV1 hV rfl
       (Nat.mul_assoc 4 V V) rfl hW0 hW1 hδ).runM
   refine ⟨1 + n, 0, m', ?_, rfl, ?_⟩
   · have h1 := hrun 1
@@ -93,15 +94,14 @@ theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 1
     exact hδ v hv
 
 /-- Under the uploaded `GraphAt` (whose phantom-edge clause makes `Wm = Wv`),
-    the uploaded statement holds once `1024 ≤ m₀.next` is added. -/
+    the uploaded statement holds. -/
 theorem dijkstra_correct_with_next : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAt V m₀ →
-    1024 ≤ m₀.next →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V] fuel m₀ =
         Res.val result m ∧
       result = 0 ∧
       (∀ v, v < V → IsDist (Wm m₀ V) 0 v (m.get (4 * V * V + 4 * v))) := by
-  intro V m₀ hV1 hV ⟨hW, hph, hreach⟩ hN
+  intro V m₀ hV1 hV ⟨hW, hph, hreach⟩
   have e : Wm m₀ V = Wv m₀ V := by
     funext u v
     unfold Wv
@@ -109,7 +109,7 @@ theorem dijkstra_correct_with_next : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V �
     · rfl
     · exact hph u v (by omega)
   rw [e] at hW hreach ⊢
-  exact dijkstra_correct_fixed V m₀ hV1 hV ⟨hW, hreach⟩ hN
+  exact dijkstra_correct_fixed V m₀ hV1 hV ⟨hW, hreach⟩
 
 /-- The phantom-edge clause of `GraphAt` is much stronger than intended: it
     forces every word at an address `4·a` with `a ≥ V` to be zero — in

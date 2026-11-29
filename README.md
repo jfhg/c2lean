@@ -8,7 +8,7 @@ In the C source code `//@` spec comments express propositions about the
 Lean translation, e.g. from `qsort.c`:
 ```
 //@ using Specs.Qsort;
-//@ requires validAt c:a c:n && SmallAt old c:a c:n && 1024 <= m₀.next;
+//@ requires validAt c:a c:n && SmallAt old c:a c:n;
 //@ ensures  SortedAt cur c:a c:n && PermAt cur old c:a c:n;
 ```
 Spec text is Lean: `c:name` refers to the C variable `name`, `result`

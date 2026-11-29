@@ -17,15 +17,15 @@ open Ll Spec
 
 theorem get_cspec : get_cspec_type := by
   intro c_i m₀ hpre
-  simp at hpre                      -- decide(...) = true  ==>  the conjunction
-  obtain ⟨hlt, hb⟩ := hpre          -- c_i < 4 ; m₀.next < 2^20
+  simp at hpre                      -- decide(...) = true  ==>  c_i < 4
   refine ⟨100, _, _, rfl, ?_⟩
   have hz : w32 (c_i : Int) = c_i := by
     rw [w32_eq _ (by omega) (by omega)]; omega
   have hw : w32 ((4 : Int) * c_i + 1048580) = 4 * c_i + 1048580 := by
     rw [w32_eq _ (by omega) (by omega)]; omega
-  -- the frame slot cannot alias the table: frames live below 2^20
-  have hne : ¬(4 * c_i + 1048580 = m₀.next) := by omega
+  -- the frame slot cannot alias the table: frames live at FRAME0 = 2^31
+  have hF : FRAME0 = 2147483648 := FRAME0_val
+  have hne : ¬(4 * c_i + 1048580 = FRAME0) := by omega
   simp [getF, Env.set, List.zip, evOperand, roundup4, getAt, table, evBin,
         hz, hw, hne, Mem.get_set_same, Mem.get_set_other,
         Mem.get_of_next_update]

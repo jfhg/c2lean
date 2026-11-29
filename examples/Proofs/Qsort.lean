@@ -5,12 +5,16 @@ import Specs.Qsort
 # `sort_cspec` for qsort.c — refutation and corrected proof
 
 The ORIGINAL generated `sort_cspec` was **false** (§1, reproduced verbatim
-as `SortCSpec` with two machine-checked counterexamples):
-* values ≥ 2^31: the C code compares with *signed* `icmp`, `SortedAt` uses `Nat` `≤`;
-* `m₀.next < 1024`: the `alloca` frame overlaps the caller's array.
+as `SortCSpec` with a machine-checked counterexample):
+* values ≥ 2^31: the C code compares with *signed* `icmp`, `SortedAt` uses `Nat` `≤`.
 
-Both hypotheses (`1024 <= m₀.next`, `SmallAt old c:a c:n`) now live in the
-`qsort.c` spec comment, so the *generated* `sort_cspec_type` is the corrected
+(The second historical counterexample — a small `m₀.next` letting the
+`alloca` frame clobber the caller's array — is gone: the machine now owns
+the stack, frames start at `FRAME0 = 2^31`, so that bug class is
+unrepresentable and the spec no longer carries `1024 <= m₀.next`.)
+
+The remaining hypothesis (`SmallAt old c:a c:n`) lives in the `qsort.c`
+spec comment, so the *generated* `sort_cspec_type` is the corrected
 statement; §2–§5 prove it.
 -/
 
@@ -55,20 +59,10 @@ theorem run_mBig : ∃ v m, runModule projectM "sort" [0, 2] 171 mBig = Res.val 
     exact ⟨v, m, hr, by simpa using h⟩
   · cases h
 
-/-- Counterexample 2: `m₀.next` below the array.  The `alloca` frame
-    slots then overlap the caller's array and clobber it. -/
-def mLowNext : Mem := { cells := [(0, 2), (4, 1)], next := 0 }
-
-theorem badPerm_mLowNext : badPerm mLowNext 185 = true := by decide +kernel
-
-theorem run_mLowNext : ∃ v m, runModule projectM "sort" [0, 2] 185 mLowNext = Res.val v m
-    ∧ PermAt (fun p => Mem.get m p) (fun p => Mem.get mLowNext p) 0 2 = false := by
-  have h := badPerm_mLowNext
-  unfold badPerm at h
-  split at h
-  · rename_i v m hr
-    exact ⟨v, m, hr, by simpa using h⟩
-  · cases h
+/-- Counterexample 2 (historical): a small `m₀.next` used to put the
+    `alloca` frame on top of the caller's array.  The machine now starts
+    frames at `FRAME0`, so `m₀.next` cannot influence a run at all —
+    `runModule_start` — and this counterexample is gone. -/
 
 theorem sort_cspec_false : ¬ SortCSpec := by
   intro h
@@ -78,18 +72,6 @@ theorem sort_cspec_false : ¬ SortCSpec := by
   simp only [hbad, Bool.false_and] at hpost
   exact Bool.false_ne_true hpost
 
-end C2Lean
-
-namespace C2Lean
-open Ll Spec
-/-- Second, independent refutation (frame overlaps the array). -/
-theorem sort_cspec_false' : ¬ SortCSpec := by
-  intro h
-  obtain ⟨fuel, r, m, hrun, hpost⟩ := h 0 2 mLowNext (by decide)
-  obtain ⟨v, m', hrun', hbad⟩ := run_mLowNext
-  obtain ⟨-, rfl⟩ := runModule_val_unique _ _ _ _ _ _ _ _ _ _ hrun hrun'
-  simp only [hbad, Bool.and_false] at hpost
-  exact Bool.false_ne_true hpost
 end C2Lean
 
 namespace C2Lean
@@ -302,15 +284,20 @@ theorem inner2 {N a lo hi pv i : Nat} {k : Cont} {D : Config → Prop}
 theorem swap_call {fn lbl : String} {prev : Option String} {o1 o2 : Operand} {r : List Instr}
     {tm : Term} {e : Env} {m : Mem} {k : Cont} {D : Config → Prop}
     (hx : evOperand e o1 < m.next) (hy : evOperand e o2 < m.next)
-    (h : ∀ m' : Mem, m'.next = m.next + 12 →
+    (h : ∀ m' : Mem, m'.next = m.next →
       (∀ p, p < m.next → m'.get p = if p = evOperand e o2 then m.get (evOperand e o1)
           else if p = evOperand e o1 then m.get (evOperand e o2) else m.get p) →
       Reach projectM ⟨fn, lbl, prev, r, tm, e, m', k⟩ D) :
     Reach projectM ⟨fn, lbl, prev, Instr.callv "swap" [o1, o2] :: r, tm, e, m, k⟩ D := by
   obtain ⟨e', m', hR, hn, hm⟩ :=
-    swap_spec (evOperand e o1) (evOperand e o2) m (Cont.retTo fn lbl prev r tm e "void" k) hx hy
+    swap_spec (evOperand e o1) (evOperand e o2) m (Cont.retTo m.next fn lbl prev r tm e "void" k) hx hy
   refine Reach.step _ _ _ rfl (Reach.trans hR ?_)
-  exact Reach.step _ _ _ rfl (h m' hn hm)
+  -- one more step: the `retv` itself, which pops the frame (caller `next`
+  -- restored); the continuation sees the popped memory
+  refine Reach.step _ _ _ rfl (h _ rfl ?_)
+  intro p hp
+  rw [Mem.get_of_next_update]
+  exact hm p hp
 
 def segL (m : Mem) (a lo hi : Nat) : List Nat :=
   (List.range' lo (hi + 1 - lo)).map (fun t => m.get (4 * t + a))
@@ -364,7 +351,7 @@ def PartPost (M m0 : Mem) (a lo hi p : Nat) : Prop :=
 theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
     (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hjh : j ≤ hi) (hlh : lo ≤ hi)
-    (hk : ∀ E' M', Env.get E' "82" = j → M'.next = M.next + 12 →
+    (hk : ∀ E' M', Env.get E' "82" = j → M'.next = M.next →
       (∀ p, p < M.next → M'.get p = if p = 4 * j + a then M.get (4 * lo + a)
           else if p = 4 * lo + a then M.get (4 * j + a) else M.get p) →
       Reach projectM ⟨"partition", "73", some "17", [], Term.ret (Operand.reg "82"), E', M', k⟩ D) :
@@ -387,7 +374,7 @@ theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
 theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
     (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hih : i ≤ hi) (hjh : j ≤ hi)
-    (hsw : i < j → ∀ E' M', PEnv E' N → PSlots M' N a lo hi pv i j → M'.next = M.next + 12 →
+    (hsw : i < j → ∀ E' M', PEnv E' N → PSlots M' N a lo hi pv i j → M'.next = M.next →
       (∀ p, p < M.next → M'.get p = if p = 4 * j + a then M.get (4 * i + a)
           else if p = 4 * i + a then M.get (4 * j + a) else M.get p) →
       Reach projectM (blkCfg "partition" partitionF "17" (some "72") E' M' k) D)
@@ -606,7 +593,8 @@ theorem partition_call {fn lbl : String} {prev : Option String} {d x0 x1 x2 : St
     (h0 : Env.get e x0 = a) (h1 : Env.get e x1 = lo) (h2 : Env.get e x2 = hi)
     (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ m.next)
     (hb : ∀ t, lo ≤ t → t ≤ hi → m.get (4 * t + a) < 2147483648)
-    (h : ∀ m' p, PartPost m' m a lo hi p → Reach projectM ⟨fn, lbl, prev, r, tm, Env.set e d p, m', k⟩ D) :
+    (h : ∀ m' p, PartPost m' m a lo hi p →
+      Reach projectM ⟨fn, lbl, prev, r, tm, Env.set e d p, {m' with next := m.next}, k⟩ D) :
     Reach projectM ⟨fn, lbl, prev, Instr.call d "partition" [Operand.reg x0, Operand.reg x1, Operand.reg x2] :: r, tm, e, m, k⟩ D := by
   apply Reach.step'
   · rfl
@@ -638,7 +626,7 @@ theorem qs_short {fn lbl : String} {prev : Option String} {o0 o1 o2 : Operand}
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {D : Config → Prop} {a lo hiW : Nat}
     (h0 : evOperand e o0 = a) (h1 : evOperand e o1 = lo) (h2 : evOperand e o2 = hiW)
     (hc : ¬ sgn lo < sgn hiW)
-    (h : ∀ m', m'.next = m.next + 16 → (∀ q, q < m.next → m'.get q = m.get q) →
+    (h : ∀ m', m'.next = m.next → (∀ q, q < m.next → m'.get q = m.get q) →
       Reach projectM ⟨fn, lbl, prev, r, tm, e, m', k⟩ D) :
     Reach projectM ⟨fn, lbl, prev,
       Instr.callv "quickSort" [o0, o1, o2] :: r, tm, e, m, k⟩ D := by
@@ -761,16 +749,16 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
     · intro t h1 h2; nrm []; exact hpb t h1 (by omega)
     intro m2 hq2
     obtain ⟨hq2n, hq2fr, hq2perm, hq2sort⟩ := hq2
-    have hq2n' : m1.next ≤ m2.next := by simpa using hq2n
-    have hfr2 : ∀ q, q < m1.next → (∀ t, lo ≤ t → t < p → q ≠ 4 * t + a) → q ≠ m.next + 12 →
+    have hq2n' : m.next + 16 ≤ m2.next := hq2n
+    have hfr2 : ∀ q, q < m.next + 16 → (∀ t, lo ≤ t → t < p → q ≠ 4 * t + a) → q ≠ m.next + 12 →
         m2.get q = m1.get q := by
       intro q hq hq' hq12
-      rw [hq2fr q (by simpa using hq) (fun t h1 h2 => hq' t h1 (by omega))]; nrm []
+      rw [hq2fr q hq (fun t h1 h2 => hq' t h1 (by omega))]; nrm []
     have g4 : m2.get m.next = a := by rw [hfr2 _ (by omega) (fun t _ _ => by omega) (by omega)]; exact f4
     have g6 : m2.get (m.next + 8) = lo + len - 1 := by
       rw [hfr2 _ (by omega) (fun t _ _ => by omega) (by omega)]; exact f6
     have g7 : m2.get (m.next + 12) = p := by
-      rw [hq2fr _ (by simp; omega) (fun t _ _ => by omega)]; nrm []
+      rw [hq2fr _ (by simp [Mem.set_next]) (fun t _ _ => by omega)]; nrm []
     runI [g4, g6, g7]
     refine ih (lo + len - 1 - p) (by omega) _ rfl (a := a) (lo := p + 1) (hiW := lo + len - 1)
       ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
@@ -808,15 +796,20 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
       rw [hL, ← hL1]; exact hq2perm
     have hRp : (segN m3 a (p + 1) (lo + len - 1 - p)).Perm (segN m1 a (p + 1) (lo + len - 1 - p)) := by
       rw [← hR]; exact hq3perm
-    refine h m3 ⟨by omega, ?_, ?_, ?_⟩
+    have hg : ∀ q, ({m3 with next := m.next} : Mem).get q = m3.get q :=
+      fun q => Mem.get_of_next_update m3 m.next q
+    have hsegp : segN {m3 with next := m.next} a lo len = segN m3 a lo len :=
+      segN_congr _ _ _ _ _ fun t _ _ => Mem.get_of_next_update m3 m.next (4 * t + a)
+    refine h {m3 with next := m.next} ⟨Nat.le_refl _, ?_, ?_, ?_⟩
     · intro q hq hq2
+      rw [Mem.get_of_next_update]
       rw [hq3fr q (by omega) (fun u h1 h2 => hq2 u (by omega) (by omega)),
         hfr2 q (by omega) (fun u h1 h2 => hq2 u h1 (by omega)) (by omega),
         hfr1 q (by omega) (fun u h1 h2 => hq2 u h1 (by omega)), hM0 q hq]
-    · rw [hsplit3, hX]
+    · rw [hsegp, hsplit3, hX]
       refine (List.Perm.append hLp (List.Perm.cons _ hRp)).trans ?_
       rw [← hsplit1, hseg1, ← hseg0]; exact hpperm
-    · rw [hsplit3, List.pairwise_append, List.pairwise_cons]
+    · rw [hsegp, hsplit3, List.pairwise_append, List.pairwise_cons]
       refine ⟨by rw [hL]; exact hq2sort, ⟨?_, hq3sort⟩, ?_⟩
       · intro z hz
         rw [hX]
@@ -888,25 +881,21 @@ theorem permAt_of_perm (m m₀ : Mem) (a n : Nat) (h : (segN m a 0 n).Perm (segN
       comparisons agree with `SortedAt`'s `Nat` order. -/
 theorem sort_cspec : sort_cspec_type := by
   intro c_a c_n m₀ hpre
-  -- §1 showed the original precondition was missing hypotheses; the spec
-  -- comment in qsort.c now carries them.  Extract with term-mode Bool
-  -- lemmas (`&&` is left-associative: (A && B) && C).
-  -- (The original spec also carried `c_n <= 8`; it was dead weight —
-  --  `validAt` already forces `c_n ≤ 256`, and the proof only ever needs
-  --  `c_n < 2^31` so the loop bound `hi = c_n − 1` is positive under the
-  --  program's signed comparisons.)
-  have hall : (validAt c_a c_n && 1024 ≤ m₀.next &&
+  -- The frame-overlap hypothesis (`1024 <= m₀.next`) is gone: the machine
+  -- starts frames at `FRAME0`, above every cell a spec may talk about.
+  -- The surviving hypothesis is `SmallAt` (signed comparisons agree with
+  -- `Nat` order below 2^31).
+  have hF : FRAME0 = 2147483648 := FRAME0_val
+  have hall : (validAt c_a c_n &&
                SmallAt (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
-  obtain ⟨h1, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
-  obtain ⟨hva, hnextd⟩ := Bool.and_eq_true_iff.mp h1
-  have hnext : 1024 ≤ m₀.next := of_decide_eq_true hnextd
+  obtain ⟨hva, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
   have hva' : c_a + 4 * c_n ≤ 1024 := by simpa [validAt] using hva
   have hsmall : ∀ i, i < c_n → getAt (fun p => Mem.get m₀ p) c_a i < 2147483648 :=
     fun i hi => Spec.smallAt_bound hsmallb i hi
   let P : Config → Prop := fun d => ∃ m', stepOne projectM d = StepR.fin 0 m' ∧
     (segN m' c_a 0 c_n).Perm (segN m₀ c_a 0 c_n) ∧ (segN m' c_a 0 c_n).Pairwise (· ≤ ·)
-  have hR : Reach projectM (blkCfg "sort" sortF "0" none [("0", c_a), ("1", c_n)] m₀ Cont.top) P := by
+  have hR : Reach projectM (blkCfg "sort" sortF "0" none [("0", c_a), ("1", c_n)] m₀.atStart Cont.top) P := by
     have hn8 : c_n < 2147483648 := by omega
     runI []
     by_cases hc : 0 < c_n

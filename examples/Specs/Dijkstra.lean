@@ -62,7 +62,7 @@ is stated HERE, as reviewable hypotheses — not hidden in the call. -/
 
 def dij_pre (V src g d s : Nat) (m₀ : Mem) : Prop :=
   1 ≤ V ∧ V ≤ 15 ∧ src = 0 ∧ g = 0 ∧ d = 4 * V * V ∧ s = d + 4 * V ∧
-    1024 ≤ m₀.next ∧ GraphAtV V m₀
+    GraphAtV V m₀
 
 def dij_post (V d : Nat) (m₀ : Mem) (cur : Nat → Nat) : Prop :=
   ∀ v, v < V → IsDist (Wv m₀ V) 0 v (cur (d + 4 * v))
