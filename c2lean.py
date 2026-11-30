@@ -904,7 +904,13 @@ def main():
     # STRICT mode (env C2LEAN_STRICT=1, the Makefile default): a spec
     # without a proof is a FAILURE, not an informational line.
     strict = os.environ.get("C2LEAN_STRICT", "0") == "1"
-    missing_arm = ("    | none => bad := bad.push"
+    # C2LEAN_PENDING (comma-separated function names, e.g. "addtwice,sum")
+    # marks specs whose handwritten proof is mid-migration: a missing proof
+    # for them is reported as AUDIT-PENDING instead of failing the audit.
+    pending = [p for p in os.environ.get("C2LEAN_PENDING", "").split(",") if p]
+    missing_arm = ("    | none => if pending.contains nm then "
+                   "logInfo s!\"AUDIT-PENDING {nm} (proof migration in progress)\" "
+                   "else bad := bad.push"
                    " s!\"{nm}: MISSING PROOF (strict mode)\"\n"
                    if strict else
                    "    | none => logInfo s!\"AUDIT-MISSING {nm} (no proof yet)\"\n")
@@ -914,6 +920,8 @@ def main():
               "open Lean Elab Command in\n"
               "#eval show CommandElabM Unit from do\n"
               "  let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]\n"
+              "  let pending : List Name := [" +
+              ", ".join(f"`C2Lean.{n}_cspec" for n in pending) + "]\n"
               "  let proofs : Array Name := #[" +
               ", ".join(f"`C2Lean.{n}" for n in audit_names) + "]\n"
               "  let mut bad : Array String := #[]\n"

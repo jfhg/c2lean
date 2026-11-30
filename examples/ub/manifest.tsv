@@ -1,7 +1,7 @@
 # file	function	arity	fuel	expect
-sovfl.c	sovfl	2	500	not-detected
-shift32.c	shift32	2	500	not-detected
-divzero.c	divzero	2	500	not-detected
+sovfl.c	sovfl	2	500	detected
+shift32.c	shift32	2	500	detected
+divzero.c	divzero	2	500	detected
 offbyone.c	offbyone	2	2000	not-detected
 retlocal.c	retlocal	1	500	not-detected
 uninit.c	uninit	1	500	not-detected

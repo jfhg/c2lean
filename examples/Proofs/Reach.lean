@@ -224,6 +224,13 @@ that without letting proof terms or whnf chains blow the kernel stack:
 * `runR` chains `Reach.step'`/`Reach.done` over a straight-line run.
 -/
 
+syntax "nrmF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| nrmF [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    let all := ps.getElems ++ fs
+    `(tactic| simp (disch := omega) only [Mem.get_set_eq', Mem.get_set_ne', blkCfg, List.lookup, evOperand, Env.get_set', Env.get_cons, Env.get_nil, roundup4_4, Nat.add_assoc, Nat.reduceAdd, reduceIte, String.reduceEq, String.reduceBEq, beq_self_eq_true, Bool.false_eq_true, ite_true, ite_false, Mem.get_withNext, Mem.set_next, Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart, List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_sub, w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero, gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false, $all,*])
+
 syntax "cfgF" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| cfgF $[[$fs,*]]?) => do
@@ -343,13 +350,6 @@ inequalities) exactly as before. New proofs should use this family; the
 qsort-calibrated originals stay frozen because the tuned proofs are sensitive
 to the exact simp set.
 -/
-
-syntax "nrmF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| nrmF [$ps,*] $[[$fs,*]]?) => do
-    let fs := fs.map (·.getElems) |>.getD #[]
-    let all := ps.getElems ++ fs
-    `(tactic| simp (disch := omega) only [Mem.get_set_eq', Mem.get_set_ne', blkCfg, List.lookup, evOperand, Env.get_set', Env.get_cons, Env.get_nil, roundup4_4, Nat.add_assoc, Nat.reduceAdd, reduceIte, String.reduceEq, String.reduceBEq, beq_self_eq_true, Bool.false_eq_true, ite_true, ite_false, Mem.get_withNext, Mem.set_next, Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart, List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_sub, w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero, gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false, $all,*])
 
 syntax "brtF" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules

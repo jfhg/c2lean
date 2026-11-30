@@ -1,7 +1,8 @@
 import C2Lean.Programs
 import Proofs.Reach
 import Specs.Sum
-set_option maxRecDepth 2000000
+set_option maxRecDepth 4000000
+set_option maxHeartbeats 8000000
 
 /-!
 # `sum_cspec` — the `-O1` showcase: loop state lives in registers

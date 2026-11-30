@@ -1,5 +1,59 @@
 # TODO
 
+## Phase 1 (integer UB semantics) — machine done, proof migration open
+
+The machine and frontend are UB-aware (commit `7955303` + this):
+`Instr.bin` carries LLVM's `nsw`/`nuw` flags, `binUB` is the UB oracle,
+`stepOne` refuses a flagged violating binop with `StepR.err ("UB: <op>")`,
+and the frontend parses `nsw`/`nuw` (i32), `ashr`, `sdiv`/`udiv`,
+`srem`/`urem`.  The UB corpus now DETECTS `sovfl.c` (add), `shift32.c`
+(shl) and `divzero.c` (sdiv); the manifest is flipped accordingly.
+Specs were tightened where the C itself had UB: `twice` (x < 2^30),
+`addtwice` (halves < 2^29), `bump` (counter < 2^31 - 1), `sum`
+(elements < 2^28).
+
+**Open: long-run proofs.**  With flags preserved, whole-run `rfl` no
+longer reduces through a flagged binop, so every affected proof must step
+via `Reach` and discharge `binUB … = false` at flagged ops.  Status:
+
+- GREEN (gate-checked): `Reach`, `Twice` (`twice_cspec`, ~20 steps),
+  `Globals`, `Sorting`, `Swap`, `DijInfra`, `DijGraph`, `DijkstraSpec`,
+  `Dijkstra`.
+- PENDING (imported by nothing; `lake build` and the audit skip them,
+  audit prints `AUDIT-PENDING`): `Addtwice`, `Sum`, `Xtea`, `Qsort`,
+  `DijMin` (+ `DijLoops`/`DijMain`/`DijFinal`/`DijNaive`/`DijkstraCspec`
+  which import `DijMin`).  Specs affected: addtwice, sum, xtea, sort,
+  dijkstra.
+
+Root cause for the pending set: `runR` chains of ~45+ machine steps make
+the kernel's defeq checks recurse deep enough to overflow lean's native
+stack ("Stack overflow detected", exit 134) — independent of
+`maxRecDepth`/`maxHeartbeats`/`--tstack` (all knobs were probed; 8 GiB
+stacks only convert the crash into a >4M `maxRecDepth` failure: the
+whnf chain is genuinely pathological, not merely big).  `twice_cspec`
+(~20 steps) is the reference of what passes.  The fix is proof-level:
+split each long run at PINNED intermediate configurations (explicit
+`have : Reach C_mid D` steps, `C_mid` written out via `blkCfg` + a
+concrete env list) so every kernel defeq stays shallow; alternatively
+telescope the `Reach` predicate itself.  This is the next work item.
+
+`examples/Makefile` carries the GREEN / PENDING lists (aggregator +
+`C2LEAN_PENDING` audit marks); `tools/check.sh` is the gate and is fully
+green with the pending set excluded.
+
+## Phase 2 candidates (memory UB)
+
+- out-of-bounds read/write (`offbyone.c` still `not-detected`)
+- use-after-return (`retlocal.c`), uninitialized reads (`uninit.c`),
+  null deref
+- `getelementptr inbounds` violations / pointer provenance
+- i64 arithmetic flags (dropped today: the machine tracks values mod
+  2^32, so 64-bit overflow is invisible; MCJIT calibration guards it)
+- `exact` flag on fdiv; `trunc nsw/nuw`; poison-as-a-value propagation
+  (today: refuse at the offending op and stop)
+
+## Deferred / misc
+
 - Stack-overflow check for `alloca` (deferred from "machine owns the
   stack"): a per-alloca `if next + sz ≤ 2^32` guard would block `rfl`
   stepping of entry blocks under opaque caller memories (the `if` is
@@ -46,13 +100,12 @@ trap; switching one without the other reintroduces it.
 - **leanchecker recheck**: the audit can still be bypassed by
   `set_option debug.skipKernelTC true` or a metaprogram `addDecl`.
   Running `leanchecker` over the built oleans closes this — done via
-  `tools/check.sh` (runs `lake env leanchecker --fresh Proofs`).
+  `tools/check.sh` (runs `lake env leanchecker --fresh Proofs`; it now
+  checks exactly the GREEN aggregator and its imports).
 - **STRICT mode**: done — `C2LEAN_STRICT=1` (Makefile default) makes a
-  spec without a proof fail the audit.
-- **UB/poison semantics** (`nsw`, shifts >= 32, oob gep -> Res.err):
-  the acceptance corpus exists (`examples/ub/` + `tools/ub_check.py`,
-  all entries currently `not-detected`); the semantics itself is the
-  next phase.  `modifies` (parsed, ignored), well-formedness baked into
-  generated statements.
+  spec without a proof fail the audit (`C2LEAN_PENDING` exempts the
+  mid-migration specs, printing `AUDIT-PENDING`).
+- **UB/poison semantics**: integer arithmetic done (see top of file);
+  memory UB is Phase 2 (`examples/ub/` corpus + `tools/ub_check.py`).
 - CI: GitHub Actions deliberately skipped (2026-11); `tools/check.sh`
   is the local gate: make + calibrate + leanchecker + fuzz + ub corpus.

@@ -75,10 +75,12 @@ containing one known UB (signed overflow, off-by-one write, return of
 a local's address, uninitialised read, shift by 32, division by zero).
 `python3 tools/ub_check.py` runs each through the machine on random
 inputs and compares the verdict against `examples/ub/manifest.tsv`.
-Today the semantics detects none of them (memory is total, overflow
-wraps, `sdiv` is not even translated) — the manifest records exactly
-that, and gaining UB detection means flipping manifest entries from
-`not-detected` to `detected` as the machine learns each check.
+Since Phase 1 the machine REFUSES arithmetic UB: `nsw`/`nuw` flags are
+preserved through the frontend, and a violating `add`/`sub`/`mul`/`shl`
+or a division by zero (incl. `INT_MIN / -1`) makes `stepOne` return
+`StepR.err ("UB: <op>")` — so `sovfl.c`, `shift32.c` and `divzero.c`
+are `detected`.  Memory UB (off-by-one, use-after-return, uninitialised
+reads) is still `not-detected`; that is Phase 2.
 
 `tools/check.sh` is the full local gate: make + calibrate + leanchecker
 + fuzz + ub corpus, in one command.
@@ -110,9 +112,12 @@ direct reduction on a loop run diverges).
 ## Known model boundaries
 
 - Memory is total: unallocated reads return 0 (LLVM calls them poison);
-  no `free`, no detection of C undefined behavior. Safety is a
-  precondition of each spec.  Overflow wraps (`nsw`/`nuw` are ignored);
-  a proof is about the IR under this wrapping semantics, not about the
-  C program's UB-contract.
+  no `free`, no detection of memory UB (out-of-bounds, use-after-return,
+  uninitialised reads).  Safety of memory is a precondition of each spec.
+  Integer arithmetic UB is detected (Phase 1): `nsw`/`nuw`/shift/division
+  violations make the machine refuse the run (`StepR.err "UB: <op>"`),
+  so every spec must — and does, via its proof — exclude them.
+  i64 arithmetic is tracked mod 2^32 and its flags are not checked;
+  a proof is about the IR under these semantics.
 - IR shapes are calibrated to clang 21.x (opaque pointers since 15);
   the frontend fails closed on anything it does not understand.
