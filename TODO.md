@@ -18,12 +18,16 @@ via `Reach` and discharge `binUB … = false` at flagged ops.  Status:
 
 - GREEN (gate-checked): `Reach`, `Twice` (`twice_cspec`, ~20 steps),
   `Globals`, `Sorting`, `Swap`, `DijInfra`, `DijGraph`, `DijkstraSpec`,
-  `Dijkstra`.
+  `Dijkstra`, `Xtea` (per-round loop lemmas + flat step lemmas; the
+  `show binUB _ false false _ _ = false` trick keeps side conditions
+  shallow — kernel depth stays bounded, builds in ~3.5 s).
 - PENDING (imported by nothing; `lake build` and the audit skip them,
-  audit prints `AUDIT-PENDING`): `Addtwice`, `Sum`, `Xtea`, `Qsort`,
-  `DijMin` (+ `DijLoops`/`DijMain`/`DijFinal`/`DijNaive`/`DijkstraCspec`
-  which import `DijMin`).  Specs affected: addtwice, sum, xtea, sort,
-  dijkstra.
+  audit prints `AUDIT-PENDING`): `Addtwice`, `Sum`, `Qsort`, `DijMin`
+  (+ `DijLoops`/`DijMain`/`DijFinal`/`DijNaive`/`DijkstraCspec`
+  which import `DijMin`).  Specs affected: addtwice, sum, sort,
+  dijkstra.  The Xtea fix (per-loop stepping, not one long `runR`
+  chain) is the pattern to follow for `Sum`; `Addtwice` needs its single
+  ~45-step chain split at pinned intermediate configs.
 
 Root cause for the pending set: `runR` chains of ~45+ machine steps make
 the kernel's defeq checks recurse deep enough to overflow lean's native

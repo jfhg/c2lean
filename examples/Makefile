@@ -26,11 +26,11 @@
 PY ?= python3
 STRICT ?= 1
 SRC := $(wildcard *.c)
-GREEN := Reach Twice Globals Sorting Swap DijInfra DijGraph DijkstraSpec Dijkstra
+GREEN := Reach Twice Globals Sorting Swap DijInfra DijGraph DijkstraSpec Dijkstra Xtea
 # proof files mid-migration (excluded from the aggregator):
-PENDING_PROOFS := Addtwice Sum Xtea Qsort DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec
+PENDING_PROOFS := Addtwice Sum Qsort DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec
 # specs (bare fn names) whose proofs live in PENDING_PROOFS:
-PENDING_SPECS := addtwice,sum,xtea,dijkstra,sort
+PENDING_SPECS := addtwice,sum,dijkstra,sort
 .DEFAULT_GOAL := all   # (explicit: `gen` must not become the default)
 
 .PHONY: all gen proofs clean fuzz ub

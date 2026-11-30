@@ -29,6 +29,8 @@ register reads through `Env.set` chains, which keeps every value in the
 shape of `F`/`encR`/`decR` and every iteration cheap (~2 s per loop lemma).
 -/
 
+set_option maxRecDepth 100000
+
 namespace C2Lean.Xtea
 open Ll
 
@@ -139,12 +141,19 @@ macro_rules
     `(tactic| simp only [evOperand, Env.get_set', String.reduceEq, ite_true, ite_false,
         reduceIte, $xs,*])
 
+/-- Phase 1 side condition for a flagged `add` (`nsw`/`nuw`): no UB when the
+    exact sum stays below `2^31` (then neither signed nor unsigned overflow). -/
+theorem binUB_add_ok {nsw nuw : Bool} {a b : Nat} (h : a + b < 2147483648) :
+    binUB .add nsw nuw a b = false := by
+  simp only [binUB, sovf32, sgn_id a (by omega), sgn_id b (by omega)]
+  cases nsw <;> cases nuw <;> simp <;> omega
+
 /-- Step every non-call, non-terminator instruction, normalizing after each. -/
 syntax "xstep" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| xstep $[[$xs,*]]?) => do
     let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| repeat ((apply Reach.step_i rfl; · rfl); try xs [$xs,*]))
+    `(tactic| repeat ((apply Reach.step_i rfl; · first | (apply stepOne_bin; first | ((with_reducible show binUB _ false false _ _ = false); rfl) | (apply binUB_add_ok; xs [$xs,*]; omega)) | apply stepOne_icmp | apply stepOne_load | apply stepOne_store | apply stepOne_select | apply stepOne_gep | apply stepOne_alloca); try xs [$xs,*]))
 
 theorem add1 (i : Nat) (h : i < 4294967295) : evBin .add i 1 = i + 1 := by
   simp only [evBin, w32, MOD]; omega
