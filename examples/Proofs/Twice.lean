@@ -1,6 +1,6 @@
 import C2Lean.Programs
 import Proofs.Reach
-set_option maxRecDepth 400000
+set_option maxRecDepth 2000000
 
 /-!
   Specs for `twice.c`: pure functions.  Phase 1 (poison-as-error) makes
