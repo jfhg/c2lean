@@ -111,7 +111,7 @@ theorem PMon.push_init {mo : Mon} {N a lo hi : Nat} (r : Nat × Nat) (h : PMon m
 /-! ## `partition`'s inner loops -/
 
 theorem inner1_safe {N a lo hi pv j : Nat} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648) :
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648) :
     ∀ n i E M mo prev, hi - i = n → PEnv E N → PSlots M N a lo hi pv i j →
       PMon mo N a lo hi → Mon.Le mo₀ mo N → lo ≤ i → i ≤ hi →
       (∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648) →
@@ -162,7 +162,7 @@ theorem inner1_safe {N a lo hi pv j : Nat} {k : Cont} {mo₀ : Mon} {D : Config 
       simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
 
 theorem inner2_safe {N a lo hi pv i : Nat} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648) :
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648) :
     ∀ n j E M mo prev, j - lo = n → PEnv E N → PSlots M N a lo hi pv i j →
       PMon mo N a lo hi → Mon.Le mo₀ mo N → lo ≤ j → j ≤ hi →
       (∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648) →
@@ -221,7 +221,7 @@ theorem inner2_safe {N a lo hi pv i : Nat} {k : Cont} {mo₀ : Mon} {D : Config 
 /-- Final block 73: `swap(&a[low], &a[j]); return j`. -/
 theorem at73_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
     {E : Env} {M : Mem} {mo : Mon}
-    (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
+    (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hM : PMon mo N a lo hi) (hLe : Mon.Le mo₀ mo N)
     (hlj : lo ≤ j) (hjh : j ≤ hi) (hlh : lo ≤ hi)
     (hk : ∀ E' M' mo', Env.get E' "82" = j → M'.next = M.next →
@@ -252,7 +252,7 @@ theorem at73_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config 
 /-- Block 59: `if (i < j) swap(&a[i], &a[j]);` then back to the loop head. -/
 theorem at59_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
     {E : Env} {M : Mem} {mo : Mon}
-    (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
+    (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hM : PMon mo N a lo hi) (hLe : Mon.Le mo₀ mo N)
     (hli : lo ≤ i) (hih : i ≤ hi) (hlj : lo ≤ j) (hjh : j ≤ hi)
     (hsw : i < j → ∀ E' M' mo', PEnv E' N → PSlots M' N a lo hi pv i j → M'.next = M.next →
@@ -301,7 +301,7 @@ theorem at59_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config 
 /-- Loop head 17 up to the inner loops' exit (blocks 17, 21, inner1, 40, inner2). -/
 theorem at17_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
     {E : Env} {M : Mem} {mo : Mon} {prev : Option String}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hM : PMon mo N a lo hi) (hLe : Mon.Le mo₀ mo N)
     (hli : lo ≤ i) (hih : i ≤ hi) (hlj : lo ≤ j) (hjh : j ≤ hi)
     (hb : ∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648)
@@ -344,7 +344,7 @@ theorem at17_safe {N a lo hi pv i j : Nat} {k : Cont} {mo₀ : Mon} {D : Config 
     exact hexit hc _ (by simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self])
 
 theorem outer_safe {N a lo hi pv : Nat} {m0 : Mem} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hN0 : m0.next = N)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hN0 : m0.next = N)
     (hpv : pv < 2147483648)
     (hk : ∀ E' M' mo' p, Env.get E' "82" = p → PartPost M' m0 a lo hi p → Mon.Le mo₀ mo' N →
       SReach projectM ⟨"partition", "73", some "17", [], Term.ret (Operand.reg "82"), E', M', k⟩ mo' D) :
@@ -480,7 +480,7 @@ theorem partition_call_safe {fn lbl : String} {prev : Option String} {d x0 x1 x2
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {mo : Mon}
     {D : Config → Mon → Prop} {a lo hi : Nat}
     (h0 : Env.get e x0 = a) (h1 : Env.get e x1 = lo) (h2 : Env.get e x2 = hi)
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ m.next)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ m.next)
     (hb : ∀ t, lo ≤ t → t ≤ hi → m.get (4 * t + a) < 2147483648)
     (hA : ∀ t, lo ≤ t → t ≤ hi → Mon.Ok mo (4 * t + a))
     (h : ∀ m' p mo', PartPost m' m a lo hi p → Mon.Le mo mo' m.next →
@@ -505,7 +505,7 @@ theorem partition_call_safe {fn lbl : String} {prev : Option String} {d x0 x1 x2
   · refine ⟨⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩, ?_⟩
     all_goals first
       | (intro t h1 h2
-         exact Mon.Ok.of_le (n := 1024) (hA t h1 h2) (by monle) (by simp only [accessBytes]; omega))
+         exact Mon.Ok.of_le (n := 2147483648) (hA t h1 h2) (by monle) (by simp only [accessBytes]; omega))
       | covers []
   · monle
   · refine ⟨Nat.le_refl _, by omega, by omega, Nat.le_refl _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -544,7 +544,7 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {mo : Mon} {D : Config → Mon → Prop} {a lo hiW : Nat},
     evOperand e o0 = a → evOperand e o1 = lo → evOperand e o2 = hiW →
     hiW = w32 (((lo + len : Nat) : Int) - 1) →
-    4 * (lo + len) + a ≤ 1024 → 1024 ≤ m.next →
+    4 * (lo + len) + a ≤ 2147483648 → 2147483648 ≤ m.next →
     (∀ t, lo ≤ t → t < lo + len → m.get (4 * t + a) < 2147483648) →
     (∀ t, lo ≤ t → t < lo + len → Mon.Ok mo (4 * t + a)) →
     (∀ m' mo', QSPost m m' a lo len → Mon.Le mo mo' m.next →
@@ -573,7 +573,7 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
     · nrm []; omega
     · intro t h1 h2; nrm []; exact hb t h1 (by omega)
     · intro t h1 h2
-      exact Mon.Ok.of_le (n := 1024) (hA t h1 (by omega)) (by monle) (by simp only [accessBytes]; omega)
+      exact Mon.Ok.of_le (n := 2147483648) (hA t h1 (by omega)) (by monle) (by simp only [accessBytes]; omega)
     intro m1 p mo1 hp hLe1
     simp only [Mem.set_next] at hLe1
     -- quickSort's frame slots survive the partition call (its frame lies above them)
@@ -587,8 +587,8 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
       (hLe1 (m.next + 12) (by simp only [accessBytes]; omega)).1 (by covers [])
     -- ... and so does the array
     have hA1 : ∀ t, lo ≤ t → t < lo + len → Mon.Ok mo1 (4 * t + a) := fun t h1 h2 =>
-      Mon.Ok.of_le (n := 1024) (hA t h1 h2)
-        ((by monle : Mon.Le mo _ 1024).trans (hLe1.mono (by omega))) (by simp only [accessBytes]; omega)
+      Mon.Ok.of_le (n := 2147483648) (hA t h1 h2)
+        ((by monle : Mon.Le mo _ 2147483648).trans (hLe1.mono (by omega))) (by simp only [accessBytes]; omega)
     obtain ⟨q0l, q0i⟩ := id q0
     obtain ⟨q1l, q1i⟩ := id q1
     obtain ⟨q2l, q2i⟩ := id q2
@@ -617,7 +617,7 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
     · nrm []; omega
     · intro t h1 h2; nrm []; exact hpb t h1 (by omega)
     · intro t h1 h2
-      exact Mon.Ok.of_le (n := 1024) (hA1 t h1 (by omega)) (by monle) (by simp only [accessBytes]; omega)
+      exact Mon.Ok.of_le (n := 2147483648) (hA1 t h1 (by omega)) (by monle) (by simp only [accessBytes]; omega)
     intro m2 mo2 hq2 hLe2
     try simp only [Mem.set_next] at hLe2
     have r0 : Mon.Ok mo2 m.next :=
@@ -629,8 +629,8 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
     have r3 : Mon.Ok mo2 (m.next + 12) :=
       Mon.Ok.of_le ⟨by covers [q3], by covers []⟩ hLe2 (by simp only [accessBytes]; omega)
     have hA2 : ∀ t, lo ≤ t → t < lo + len → Mon.Ok mo2 (4 * t + a) := fun t h1 h2 =>
-      Mon.Ok.of_le (n := 1024) (hA1 t h1 h2)
-        ((by monle : Mon.Le mo1 _ 1024).trans (hLe2.mono (by omega))) (by simp only [accessBytes]; omega)
+      Mon.Ok.of_le (n := 2147483648) (hA1 t h1 h2)
+        ((by monle : Mon.Le mo1 _ 2147483648).trans (hLe2.mono (by omega))) (by simp only [accessBytes]; omega)
     obtain ⟨r0l, r0i⟩ := id r0
     obtain ⟨r2l, r2i⟩ := id r2
     obtain ⟨r3l, r3i⟩ := id r3
@@ -657,7 +657,7 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
     · intro t h1 h2
       rw [hfr2 _ (by omega) (fun u _ _ => by omega) (by omega)]; exact hpb t (by omega) (by omega)
     · intro t h1 h2
-      exact Mon.Ok.of_le (n := 1024) (hA2 t (by omega) (by omega)) (by monle)
+      exact Mon.Ok.of_le (n := 2147483648) (hA2 t (by omega) (by omega)) (by monle)
         (by simp only [accessBytes]; omega)
     intro m3 mo3 hq3 hLe3
     try simp only [Mem.set_next] at hLe3
@@ -737,12 +737,13 @@ theorem qs_call_safe : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Opti
 theorem sort_cspec : sort_cspec_type := by
   intro c_a c_n m₀ hpre
   have hF : FRAME0 = 2147483648 := FRAME0_val
-  have hall : (valid c_a (4 * c_n) && validAt c_a c_n &&
+  have hall : (valid c_a (4 * c_n) &&
                SmallAt (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
-  obtain ⟨h12, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
-  obtain ⟨_, hva⟩ := Bool.and_eq_true_iff.mp h12
-  have hva' : c_a + 4 * c_n ≤ 1024 := by simpa [validAt] using hva
+  obtain ⟨hva, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
+  -- the array is a declared region below the frames (`valid`)
+  have hva' : c_a + 4 * c_n ≤ 2147483648 := by
+    simp only [valid, FRAME0_val] at hva; exact of_decide_eq_true hva
   have hsmall : ∀ i, i < c_n → getAt (fun p => Mem.get m₀ p) c_a i < 2147483648 :=
     fun i hi => Spec.smallAt_bound hsmallb i hi
   -- the caller's array: the one declared region (plus the globals)
@@ -772,7 +773,7 @@ theorem sort_cspec : sort_cspec_type := by
         simp only [getAt] at this
         nrm []; rw [Nat.add_comm]; exact this
       · intro t _ h2
-        exact Mon.Ok.of_le (n := 1024) (hA0 t (by omega)) (by monle) (by simp only [accessBytes]; omega)
+        exact Mon.Ok.of_le (n := 2147483648) (hA0 t (by omega)) (by monle) (by simp only [accessBytes]; omega)
       intro m' mo' hq _
       obtain ⟨_, _, hperm, hsort⟩ := hq
       refine SReach.jump rfl ?_

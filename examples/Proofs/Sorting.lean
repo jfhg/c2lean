@@ -26,7 +26,7 @@ open Ll
 
 /-- Memory holding array `l` at addresses 0, 4, 8, … -/
 def carrMem (l : List Nat) : Mem :=
-  { cells := List.map (fun p => (4*p.1, p.2)) ((List.range l.length).zip l), next := 1024 }
+  { cells := List.map (fun p => (4*p.1, p.2)) ((List.range l.length).zip l), next := 0 }
 
 /-- Read back `n` array words from memory. -/
 def carrGet (m : Mem) (n : Nat) : List Nat := (List.range n).map (fun i => m.get (4*i))
@@ -130,7 +130,7 @@ theorem swap_carr_spec (x y : Nat) :
       Res.val 0 { cells := [(0, y), (4, x), (FRAME0, 0), (FRAME0 + 4, 4), (FRAME0 + 8, x)],
                   next := FRAME0 + 12 } := by
   -- the symbolic run with `FRAME0`-sized literals needs a bigger heartbeat
-  -- budget than the old 1024-based layout
+  -- budget
   set_option maxHeartbeats 100000000 in
   rfl
 

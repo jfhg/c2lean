@@ -67,8 +67,8 @@ theorem MMon.of_le {mo mo' : Mon} {N V D0 S0 n : Nat} (h : MMon mo N V D0 S0)
     fun w hw => ⟨(hA w hw).1.of_le hle (by simp only [accessBytes]; omega),
                  (hA w hw).2.of_le hle (by simp only [accessBytes]; omega)⟩⟩
 
-theorem md_loop_safe {N V D0 S0 : Nat} {m0 : Mem} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop} (hN : 1024 ≤ N)
-    (hV : V ≤ 15) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 1024)
+theorem md_loop_safe {N V D0 S0 : Nat} {m0 : Mem} {k : Cont} {mo₀ : Mon} {D : Config → Mon → Prop} (hN : 2147483648 ≤ N)
+    (hV : V ≤ 23169) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 2147483648)
     (hD : ∀ w, w < V → m0.get (4 * w + D0) ≤ 2147483647) :
     ∀ n v mn idx E M mo prev, V - v = n → MEnv E N → MMon mo N V D0 S0 → Mon.Le mo₀ mo N →
       M.get N = D0 → M.get (N + 4) = S0 → M.get (N + 8) = V → M.get (N + 12) = mn →
@@ -164,7 +164,7 @@ theorem md_call_safe {fn lbl : String} {prev : Option String} {d : String} {o0 o
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {mo : Mon} {D : Config → Mon → Prop}
     {V D0 S0 : Nat}
     (h0 : evOperand e o0 = D0) (h1 : evOperand e o1 = S0) (h2 : evOperand e o2 = V)
-    (hN : 1024 ≤ m.next) (hV : V ≤ 15) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 1024)
+    (hN : 2147483648 ≤ m.next) (hV : V ≤ 23169) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 2147483648)
     (hD : ∀ w, w < V → m.get (4 * w + D0) ≤ 2147483647)
     (hex : ∃ w, w < V ∧ m.get (4 * w + S0) = 0)
     (hA : ∀ w, w < V → Mon.Ok mo (4 * w + D0) ∧ Mon.Ok mo (4 * w + S0))
@@ -189,8 +189,8 @@ theorem md_call_safe {fn lbl : String} {prev : Option String} {d : String} {o0 o
   · refine ⟨⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩, ?_⟩
     all_goals first
       | (intro w hw
-         exact ⟨Mon.Ok.of_le (n := 1024) (hA w hw).1 (by monle) (by simp only [accessBytes]; omega),
-                Mon.Ok.of_le (n := 1024) (hA w hw).2 (by monle) (by simp only [accessBytes]; omega)⟩)
+         exact ⟨Mon.Ok.of_le (n := 2147483648) (hA w hw).1 (by monle) (by simp only [accessBytes]; omega),
+                Mon.Ok.of_le (n := 2147483648) (hA w hw).2 (by monle) (by simp only [accessBytes]; omega)⟩)
       | covers []
   intro E' M' mo' mn idx hE' s8 sN hfr hI hM' hLe'
   obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE'
@@ -245,7 +245,7 @@ theorem DArr.of_le {mo mo' : Mon} {V Q D0 S0 n : Nat} (h : DArr mo V Q D0 S0)
                 (h.2 w hw).2.of_le hle (by simp only [accessBytes]; omega)⟩⟩
 
 set_option maxHeartbeats 2000000 in
-theorem init_loop_safe {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Mon → Prop} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) :
+theorem init_loop_safe {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Mon → Prop} (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) :
     ∀ n i E M mo prev, V - i = n → DEnv E N → DMon mo N → DArr mo V Q D0 S0 → DS M N V D0 S0 → M.get (N + 20) = i → i ≤ V →
       M.next = N + 36 →
       (∀ w, w < i → M.get (4 * w + D0) = 2147483647 ∧ M.get (4 * w + S0) = 0) →
@@ -273,7 +273,7 @@ theorem init_loop_safe {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config →
     sdstp
     refine ih (V - (i + 1)) (by omega) (i + 1) _ _ _ _ rfl ?_
       (DMon.of_le (n := N + 36) hM (by monle) (by omega))
-      (DArr.of_le (n := 1024) hA (by monle) (by omega) (by omega) (by omega)) ?_ (by dnrm []) (by omega)
+      (DArr.of_le (n := 2147483648) hA (by monle) (by omega) (by omega) (by omega)) ?_ (by dnrm []) (by omega)
       (by dnrm [sN]) ?_ ?_ hk
     · simp only [DEnv]; dnrm [e6, e7, e8, e9, e10, e11, e12, e13, e14, and_self]
     · refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> dnrm [s6, s7, s8, s9, s10]
@@ -294,7 +294,7 @@ theorem init_loop_safe {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config →
 /-- Blocks 121/122: `v++`, back to the loop head. -/
 theorem at121_safe {N v : Nat} {k : Cont} {D : Config → Mon → Prop} {E : Env} {M : Mem}
     {mo : Mon} {pr : Option String}
-    (_hN : 1024 ≤ N) (hE : DEnv E N) (s14 : M.get (N + 32) = v) (hv : v < 16)
+    (_hN : 2147483648 ≤ N) (hE : DEnv E N) (s14 : M.get (N + 32) = v) (hv : v < 23170)
     (h32 : Mon.Ok mo (N + 32))
     (hk : ∀ E' mo', DEnv E' N → Mon.Le mo mo' (N + 36) → Mon.Ok mo' (N + 32) → SReach projectM
       (blkCfg "dijkstra" dijkstraF "50" (some "122") E' (Mem.set M (N + 32) (v + 1)) k) mo' D) :
@@ -312,7 +312,7 @@ theorem at121_safe {N v : Nat} {k : Cont} {D : Config → Mon → Prop} {E : Env
 set_option maxHeartbeats 1000000 in
 theorem rl_iter_safe {N V Q D0 S0 u v c : Nat} {k : Cont} {D : Config → Mon → Prop} {E : Env} {M : Mem}
     {mo : Mon}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hu : u < V) (hc : v < V) (hE : DEnv E N) (hS : DS M N V D0 S0)
     (_s12 : M.get (N + 24) = c) (s13 : M.get (N + 28) = u) (s14 : M.get (N + 32) = v)
     (hGv : M.get (4 * (u * V + v)) ≤ 1000) (hDv : M.get (4 * v + D0) ≤ 2147483647)
@@ -370,7 +370,7 @@ theorem rl_iter_safe {N V Q D0 S0 u v c : Nat} {k : Cont} {D : Config → Mon �
     exact hk M mo (Or.inl ⟨rfl, fun h => hs h.1⟩) s14 _ _ (penv _ (by dnrm [e6, e7, e8, e9, e10, e11, e12, e13, e14, and_self])) (Mon.Le.refl _ _)
 
 theorem relax_loop_safe {N V Q D0 S0 u c : Nat} {M0 : Mem} {k : Cont} {D : Config → Mon → Prop}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hu : u < V) (hSu : M0.get (4 * u + S0) ≠ 0)
     (hDb : ∀ w, w < V → M0.get (4 * w + D0) ≤ 2147483647)
     (hdu : M0.get (4 * u + D0) ≠ 2147483647 → M0.get (4 * u + D0) ≤ 1073741824)
@@ -458,7 +458,7 @@ set_option maxHeartbeats 2000000 in
 /-- One round of the `count` loop: blocks 41 … 126. -/
 theorem at41_safe {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Mon → Prop} {E : Env} {M : Mem}
     {mo : Mon}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hc : c < V) (hE : DEnv E N) (hS : DS M N V D0 S0) (s12 : M.get (N + 24) = c)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hc : c < V) (hE : DEnv E N) (hS : DS M N V D0 S0) (s12 : M.get (N + 24) = c)
     (sN : N + 36 ≤ M.next)
     (hDb : ∀ w, w < V → M.get (4 * w + D0) ≤ 2147483647)
     (hex : ∃ w, w < V ∧ M.get (4 * w + S0) = 0)
@@ -541,7 +541,7 @@ theorem at41_safe {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Mon → Prop}
   · exact (round_facts hN hV1 hV hQ hVQ hD0 hS0 hVQ' hu g hn1 hn' hrel hfr').2.2.2
 
 theorem main_loop_safe {N V Q D0 S0 : Nat} {m₀ : Mem} {δ : Nat → Nat} {k : Cont} {D : Config → Mon → Prop}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hW0 : ∀ u v, Wv m₀ V u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, Wv m₀ V u v ≤ 1000)
     (hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v)) :
     ∀ n c E M mo prev, (V - 1) - c = n → c ≤ V - 1 → DEnv E N → DMon mo N →
@@ -600,14 +600,14 @@ theorem main_loop_safe {N V Q D0 S0 : Nat} {m₀ : Mem} {δ : Nat → Nat} {k : 
     exact hk _ M mo hI
 
 set_option maxHeartbeats 2000000 in
-theorem dijkstra_reach_safe (V Q D0 S0 : Nat) (m₀ : Mem) (mo : Mon) (hN : 1024 ≤ m₀.next) (hV1 : 1 ≤ V)
-    (hV : V ≤ 15) (hVQ' : V * V = Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) {δ : Nat → Nat}
+theorem dijkstra_reach_safe (V Q D0 S0 : Nat) (m₀ : Mem) (mo : Mon) (hN : 2147483648 ≤ m₀.next) (hV1 : 1 ≤ V)
+    (hV : V ≤ 23169) (hVQ' : V * V = Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) {δ : Nat → Nat}
     (hW0 : ∀ u v, Wv m₀ V u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, Wv m₀ V u v ≤ 1000)
     (hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v)) (hA : DArr mo V Q D0 S0) :
     SReach projectM (blkCfg "dijkstra" dijkstraF "0" none
       [("0", 0), ("1", D0), ("2", S0), ("3", 0), ("4", V)] m₀ Cont.top) mo
       (SFinQ projectM 0 (fun m' => ∀ v, v < V → m'.get (4 * v + D0) = δ v)) := by
-  have hQ : Q ≤ 225 := by
+  have hQ : Q ≤ 536802561 := by
     have := Nat.mul_le_mul hV hV; omega
   have hVQ : V ≤ Q := by
     have := Nat.mul_le_mul_right V hV1; omega
@@ -670,8 +670,9 @@ open Ll Spec Dijkstra DijP
 /-- The audited Safe32 spec: the three arrays declared `valid`. -/
 theorem dijkstra_cspec : dijkstra_cspec_type := by
   intro g d s src V m₀ hpre
-  obtain ⟨_, hV1, hV, hsrc, hg, hd, hs, hG⟩ := hpre
+  obtain ⟨hval, hV1, hsrc, hg, hd, hs, hG⟩ := hpre
   subst hg; subst hsrc; subst hd; subst hs
+  have hV := dij_V_of_valid hval
   obtain ⟨hW, hreach⟩ := hG
   let δ : Nat → Nat := fun v => if h : v < V then Classical.choose (hreach v h) else 0
   have hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v) := by
@@ -686,7 +687,7 @@ theorem dijkstra_cspec : dijkstra_cspec_type := by
     · unfold Wv; rw [ite_eq_right h]; omega
   -- the three declared regions, as the monitor starts
   have e : 4 * V * V = 4 * (V * V) := Nat.mul_assoc 4 V V
-  have hVV : V * V ≤ 225 := by have := Nat.mul_le_mul hV hV; omega
+  have hVV : V * V ≤ 536802561 := by have := Nat.mul_le_mul hV hV; omega
   let R : Ranges := [(0, 4 * V * V), (4 * V * V, 4 * V), (4 * V * V + 4 * V, 4 * V)] ++ projectGR
   have okR : ∀ p, (∃ r ∈ R, r.1 ≤ p ∧ p + 4 ≤ r.1 + r.2) → Mon.Ok ⟨R, R⟩ p := by
     intro p ⟨r, hr, h1, h2⟩

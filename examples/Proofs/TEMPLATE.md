@@ -34,7 +34,8 @@ Every loop proof — qsort's three loops, dijkstra's three loops, XTEA's
 fixed-count rounds — has exactly this shape.
 
 **Statement.** Fix the frame base `N` and all global side conditions as
-top-level hypotheses (`1024 ≤ N`, array bounds, value ranges). Then:
+top-level hypotheses (`2147483648 ≤ N` — frames start at `FRAME0` — array
+bounds, value ranges). Then:
 
 ```lean
 theorem the_loop {fixed} (sideconds) :
@@ -136,8 +137,8 @@ term, ~11 GB observed).
 1. **Calibrate first.** Write the concrete-input theorems (MCJIT or
    `native_decide`) *before* the general proof — and a counterexample file if
    the naive spec is false (`DijCounter.lean` is the model). Frame
-   disjointness (`1024 ≤ m₀.next`, `c_a < m₀.next`) is almost always
-   load-bearing.
+   disjointness is load-bearing, but structural now: frames start at
+   `FRAME0`, and every `valid` caller region lies below it.
 2. Read `fF` in `examples/build/C2Lean/Programs.lean`; note block labels,
    which blocks branch, which slots hold which loop counters.
 3. Define the state predicates: `FEnv` (slot ↔ address map as a conjunction),

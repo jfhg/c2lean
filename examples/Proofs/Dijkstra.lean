@@ -8,7 +8,7 @@ import C2Lean.Programs
   bounds are RUNTIME values (`V` is a parameter), a cross-function call
   and pointer-parameter arrays.
 
-  Memory layout (caller region, all `< 1024`; valid for `V <= 15`):
+  Memory layout (caller memory, below the stack at `FRAME0 = 2^31`):
 
     graph   4·V² bytes at 0            (`0` = no edge)
     dist     4·V bytes at 4·V²
@@ -18,9 +18,9 @@ import C2Lean.Programs
   embedded semantics: the machine's own output equals the textbook
   shortest-path distances — at several vertex counts, with the same
   compiled code.  The `-O0` slot-machine run of the 9-vertex example
-  takes ~50k steps (fuel 100000 suffices for every `V <= 15`).
+  takes ~50k steps (fuel 100000 suffices for the vertex counts used here).
 
-  The *general* correctness theorem (for every `1 <= V <= 15` and every
+  The *general* correctness theorem (for every `1 <= V <= 23169` and every
   admissible graph, via a walk-minimum characterization) is proved in
   `Proofs/Dij*.lean` (statement vocabulary in `DijkstraSpec.lean`);
   `DijkstraSpec.lean` also documents, with a proved counterexample in
@@ -37,7 +37,7 @@ open Ll
     Layout: graph at 0, dist at 4·V², sptSet at 4·V² + 4·V. -/
 def dijMem (V : Nat) (flat : List Nat) : Mem :=
   { cells := (List.range (V * V)).zip flat |>.map fun (i, w) => (4 * i, w),
-    next := 1024 }
+    next := 0 }
 
 def dijRun (V : Nat) (flat : List Nat) : Res :=
   runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V]

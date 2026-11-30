@@ -130,17 +130,13 @@ structure Mem where
   next  : Nat
 deriving DecidableEq, Repr
 
-/-- Empty caller memory.  `next` is irrelevant for module runs: `runModule`
-    starts frames at `FRAME0` regardless (`Mem.atStart`). -/
-def Mem.empty : Mem := { cells := [], next := 1024 }
-
 /-! ### The machine owns the stack
 
 `runModule` starts `alloca` frames at `FRAME0`, *ignoring* `m₀.next`.
 Caller data lives below `FRAME0`; frames grow up from there.  This is how
 real processes work (the OS picks the stack, not the caller), and it makes
 the frame/caller overlap class of spec bugs unrepresentable: no spec needs a
-`1024 ≤ m₀.next`-style hypothesis, and callee frame addresses are machine
+hypothesis bounding `m₀.next`, and callee frame addresses are machine
 literals, not `m₀.next`-relative.
 
 On return the frame is *popped*: `Cont.retTo` carries the caller's `next`
@@ -152,6 +148,11 @@ def FRAME0 : Nat := 2^31
 /-- `omega` treats the `FRAME0` def as an atom; this bridge lets it see the
     literal. -/
 theorem FRAME0_val : FRAME0 = 2147483648 := rfl
+
+/-- Empty caller memory.  `next` is irrelevant for module runs: `runModule`
+    starts frames at `FRAME0` regardless (`Mem.atStart`); it is `FRAME0`
+    here too, so the legacy call-free interpreter (`runFunc`) agrees. -/
+def Mem.empty : Mem := { cells := [], next := FRAME0 }
 
 /-- Memory as `runModule` sees it: the caller's cells, the machine's frame
     start. -/

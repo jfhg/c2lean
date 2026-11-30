@@ -115,9 +115,12 @@ open Ll Spec Xtea
 set_option maxHeartbeats 4000000 in
 theorem xtea_cspec : xtea_cspec_type := by
   intro c_v c_k m₀ hpre
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hpre
-  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, hv⟩, hkb⟩, hdis⟩, hb0⟩, hb1⟩ := hpre
-  -- word addresses never wrap: everything lives below 1024
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Spec.valid, FRAME0_val] at hpre
+  obtain ⟨⟨⟨⟨hv, hkb⟩, hdis⟩, hb0⟩, hb1⟩ := hpre
+  -- word addresses never wrap: block and key are regions below the
+  -- frames (`valid`, i.e. below FRAME0 = 2^31)
+  have hv := of_decide_eq_true hv
+  have hkb := of_decide_eq_true hkb
   have a1 : evBin .add c_v 4 = c_v + 4 := addw _ _ (by omega)
   have a2 : evBin .add c_k 4 = c_k + 4 := addw _ _ (by omega)
   have a3 : evBin .add c_k 8 = c_k + 8 := addw _ _ (by omega)

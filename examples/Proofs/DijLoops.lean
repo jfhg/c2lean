@@ -19,7 +19,7 @@ def DS (M : Mem) (N V D0 S0 : Nat) : Prop :=
   M.get (N + 16) = V
 
 set_option maxHeartbeats 2000000 in
-theorem init_loop {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) :
+theorem init_loop {N V Q D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop} (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) :
     ∀ n i E M prev, V - i = n → DEnv E N → DS M N V D0 S0 → M.get (N + 20) = i → i ≤ V →
       M.next = N + 36 →
       (∀ w, w < i → M.get (4 * w + D0) = 2147483647 ∧ M.get (4 * w + S0) = 0) →
@@ -69,7 +69,7 @@ def relaxV (M0 : Mem) (V D0 S0 u w : Nat) : Nat :=
 /-- Blocks 121/122: `v++`, back to the loop head. -/
 theorem at121 {N v : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
     {pr : Option String}
-    (_hN : 1024 ≤ N) (hE : DEnv E N) (s14 : M.get (N + 32) = v) (hv : v < 16)
+    (_hN : 2147483648 ≤ N) (hE : DEnv E N) (s14 : M.get (N + 32) = v) (hv : v < 23170)
     (hk : ∀ E', DEnv E' N → Reach projectM
       (blkCfg "dijkstra" dijkstraF "50" (some "122") E' (Mem.set M (N + 32) (v + 1)) k) D) :
     Reach projectM (blkCfg "dijkstra" dijkstraF "121" pr E M k) D := by
@@ -83,7 +83,7 @@ theorem at121 {N v : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
 -- One relaxation iteration, blocks 54 … 101.
 set_option maxHeartbeats 1000000 in
 theorem rl_iter {N V Q D0 S0 u v c : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hu : u < V) (hc : v < V) (hE : DEnv E N) (hS : DS M N V D0 S0)
     (_s12 : M.get (N + 24) = c) (s13 : M.get (N + 28) = u) (s14 : M.get (N + 32) = v)
     (hGv : M.get (4 * (u * V + v)) ≤ 1000) (hDv : M.get (4 * v + D0) ≤ 2147483647)
@@ -134,7 +134,7 @@ theorem rl_iter {N V Q D0 S0 u v c : Nat} {k : Cont} {D : Config → Prop} {E : 
     exact hk M (Or.inl ⟨rfl, fun h => hs h.1⟩) s14 _ _ (penv _ (by dnrm [e6, e7, e8, e9, e10, e11, e12, e13, e14, and_self]))
 
 theorem relax_loop {N V Q D0 S0 u c : Nat} {M0 : Mem} {k : Cont} {D : Config → Prop}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hu : u < V) (hSu : M0.get (4 * u + S0) ≠ 0)
     (hDb : ∀ w, w < V → M0.get (4 * w + D0) ≤ 2147483647)
     (hdu : M0.get (4 * u + D0) ≠ 2147483647 → M0.get (4 * u + D0) ≤ 1073741824)

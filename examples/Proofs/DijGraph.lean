@@ -140,7 +140,7 @@ theorem dinv_congr {W : W} {δ : Nat → Nat} {V : Nat} {Df Sf Df' Sf' : Nat →
 
 section
 variable {W : W} {δ : Nat → Nat} {V : Nat}
-  (hV : 1 ≤ V ∧ V ≤ 15) (hW0 : ∀ u v, W u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, W u v ≤ 1000)
+  (hV : 1 ≤ V ∧ V ≤ 23169) (hW0 : ∀ u v, W u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, W u v ≤ 1000)
   (hδ : ∀ v, v < V → IsDist W 0 v (δ v))
 include hV hW0 hW1 hδ
 
@@ -169,7 +169,7 @@ theorem dinv_select {Df Sf : Nat → Nat} {c : Nat} (hI : DInv W δ V Df Sf c)
     (hmin : ∀ w, w < V → Sf w = 0 → Df u ≤ Df w) :
     Df u = δ u ∧ Df u ≠ 2147483647 ∧ Df u ≤ 1000 * c := by
   obtain ⟨J1, J2, J3, J4, J5, J6, J8, J9⟩ := hI
-  have key : Df u ≤ 16000 ∧ Df u ≤ δ u := by
+  have key : Df u ≤ 23170000 ∧ Df u ≤ δ u := by
     by_cases h0 : Sf 0 = 0
     · have := hmin 0 (by omega) h0
       rw [J8] at this
@@ -192,7 +192,7 @@ theorem dinv_select {Df Sf : Nat → Nat} {c : Nat} (hI : DInv W δ V Df Sf c)
       have := hW1 y x
       rcases h6 with h6 | h6
       · exact absurd h6 h9
-      · exact ⟨by rw [h3] at h6; have : 1000 * c ≤ 15000 := by omega
+      · exact ⟨by rw [h3] at h6; have : 1000 * c ≤ 23169000 := by omega
                   omega, by omega⟩
   have hne : Df u ≠ 2147483647 := by omega
   obtain ⟨vs, hw, hh, hwt⟩ := J4 u hu hne

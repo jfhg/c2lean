@@ -3,8 +3,8 @@ import Specs.Dijkstra
 /-!
 # Dijkstra correctness — vocabulary + (retired) naive statement
 
-`V` is a runtime parameter of the compiled code.  Layout (caller region,
-all `< 1024`, so `V <= 15`):
+`V` is a runtime parameter of the compiled code.  Layout (caller memory,
+below the stack at `FRAME0 = 2^31`, so `4·V² + 8·V ≤ 2^31`, `V ≤ 23169`):
 
   * graph: `V*V` words at address 0, row-major, `0` = no edge
   * `dist` output: `V` words at address `4*V*V`
@@ -45,14 +45,14 @@ def GraphAt (V : Nat) (m₀ : Mem) : Prop :=
 -- cells (flat index V·0 + a = a ≥ V), degenerating every admissible
 -- graph to a star.  See DijFinal.lean: `graphAt_forces_zero` documents
 -- the degeneracy; `dijkstra_correct_fixed` (guarded weights `Wv`) is the
--- theorem.  It once also needed `1024 ≤ m₀.next` — with a lower `next`,
+-- theorem.  It once also needed a bound on `m₀.next` — with a lower `next`,
 -- alloca frames clobbered the caller arrays (the counterexample this
 -- file used to point at).  The machine now owns the stack, so that
 -- hypothesis — and the counterexample — are gone; the naive statement
 -- below is provable (see DijNaive.lean).
 
 def dijkstra_correct_type : Prop :=
-  ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAt V m₀ →
+  ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 23169 → GraphAt V m₀ →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V]
         fuel m₀ = Res.val result m ∧

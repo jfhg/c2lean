@@ -127,9 +127,7 @@ region ending mid-word -> refused (byte granularity).
      lines vs 628 for the ported Flat32 lemmas (+20%; 50 lines are the
      one-time tactic + `PMon` setup).  Every per-access check is still
      discharged by the stepping tactics.  `outer`/`qs_call` were derived
-     from the Flat32 text by scripted substitution.  The 1024-byte layout
-     bound (`validAt`) is still in the spec alongside `valid`; dropping it
-     needs the Flat32-side bounds reworked too (TODO).
+     from the Flat32 text by scripted substitution.
    - ✅ **xtea** (`Proofs/XteaSafe.lean`, `valid c:v 8 && valid c:k 16`):
      derived from `Proofs/Xtea.lean` by scripted substitution; the
      register-only loops carry a constant monitor (`SReach.pure`), and the
@@ -152,11 +150,16 @@ region ending mid-word -> refused (byte granularity).
    - `dist`/`sptSet` are declared `valid` (initialised) although
      dijkstra writes them before reading — a stronger precondition than
      needed; an "allocated only" region clause would state it exactly.
-   - The 1024-byte layout bounds (`validAt`, `c:a + 4 * c:n <= 1024`,
-     dijkstra's pinned layout and `V <= 15`) are still in the specs next
-     to `valid`; removing them means reworking the Flat32-side bounds the
-     proofs use (frame/array disjointness now follows from `valid`'s
-     `a + n <= FRAME0` instead).
+   - ✅ The old 1024-byte caller-memory limit is gone everywhere
+     (`validAt` deleted from SpecLib; `sum`/`xtea`/`sort` specs keep only
+     `valid`; dijkstra's `V <= 15` is gone — `V <= 23169` is DERIVED from
+     the `valid` regions, `dij_V_of_valid`).  Proofs now take array
+     bounds from `valid` (`a + n <= FRAME0 = 2^31`) and frame bases
+     `2^31 <= N`.  Dijkstra's pinned layout (graph at 0, dist and sptSet
+     after it) remains a spec hypothesis.  Side effect caught by the gate: with
+     no layout bound, the fuzzer drew `sort` lengths up to 2^29 and spent
+     minutes evaluating `SmallAt`; it now skips samples whose declared
+     regions exceed `fuzzRegionBudget` (verdict `big`, counted).
 6. ✅ **Sanitizer cross-check** (see Guards below).  Still open:
    implement `//@ modifies` (the allocation table makes frame conditions
    easy to state).

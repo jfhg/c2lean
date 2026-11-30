@@ -3,15 +3,15 @@ namespace DijP
 open Ll C2Lean Dijkstra
 
 set_option maxHeartbeats 2000000 in
-theorem dijkstra_reach (V Q D0 S0 : Nat) (m₀ : Mem) (hN : 1024 ≤ m₀.next) (hV1 : 1 ≤ V)
-    (hV : V ≤ 15) (hVQ' : V * V = Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) {δ : Nat → Nat}
+theorem dijkstra_reach (V Q D0 S0 : Nat) (m₀ : Mem) (hN : 2147483648 ≤ m₀.next) (hV1 : 1 ≤ V)
+    (hV : V ≤ 23169) (hVQ' : V * V = Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) {δ : Nat → Nat}
     (hW0 : ∀ u v, Wv m₀ V u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, Wv m₀ V u v ≤ 1000)
     (hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v)) :
     Reach projectM (blkCfg "dijkstra" dijkstraF "0" none
       [("0", 0), ("1", D0), ("2", S0), ("3", 0), ("4", V)] m₀ Cont.top)
       (fun d => ∃ m', stepOne projectM d = StepR.fin 0 m' ∧
         ∀ v, v < V → m'.get (4 * v + D0) = δ v) := by
-  have hQ : Q ≤ 225 := by
+  have hQ : Q ≤ 536802561 := by
     have := Nat.mul_le_mul hV hV; omega
   have hVQ : V ≤ Q := by
     have := Nat.mul_le_mul_right V hV1; omega
@@ -59,11 +59,11 @@ end DijP
 namespace Dijkstra
 open Ll C2Lean DijP
 
-/-- **Correctness for every `1 ≤ V ≤ 15`.**  Changes w.r.t. `dijkstra_correct_type`:
+/-- **Correctness for every `1 ≤ V ≤ 23169`.**  Changes w.r.t. `dijkstra_correct_type`:
     the weight function is `Wv` (= `Wm` guarded by `u, v < V`).
-    (The historical extra hypothesis `1024 ≤ m₀.next` is gone: the machine
+    (The historical extra hypothesis on `m₀.next` is gone: the machine
     starts frames at `FRAME0`, so frames cannot reach the caller arrays.) -/
-theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAtV V m₀ →
+theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 23169 → GraphAtV V m₀ →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V] fuel m₀ =
         Res.val result m ∧
@@ -95,7 +95,7 @@ theorem dijkstra_correct_fixed : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 1
 
 /-- Under the uploaded `GraphAt` (whose phantom-edge clause makes `Wm = Wv`),
     the uploaded statement holds. -/
-theorem dijkstra_correct_with_next : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 15 → GraphAt V m₀ →
+theorem dijkstra_correct_with_next : ∀ (V : Nat) (m₀ : Mem), 1 ≤ V → V ≤ 23169 → GraphAt V m₀ →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "dijkstra" [0, 4 * V * V, 4 * V * V + 4 * V, 0, V] fuel m₀ =
         Res.val result m ∧

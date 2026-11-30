@@ -167,7 +167,7 @@ open Ll
 
 /-- Array `l` at addresses 0, 4, 8, ... in the caller region. -/
 def mcMem (l : List Nat) : Mem :=
-  { cells := ((List.range l.length).zip l).map fun (i, w) => (4*i, w), next := 1024 }
+  { cells := ((List.range l.length).zip l).map fun (i, w) => (4*i, w), next := 0 }
 
 def mcGet (m : Mem) (n : Nat) : List Nat := (List.range n).map (fun i => m.get (4*i))
 

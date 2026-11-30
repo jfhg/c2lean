@@ -1,6 +1,6 @@
 // c2lean example: Dijkstra shortest paths, adjacency matrix.
-// The vertex count V is a RUNTIME parameter; the caller must keep the
-// three arrays inside the caller region: 4*V*V + 8*V < 1024 (V <= 15).
+// The vertex count V is a RUNTIME parameter; the caller declares the
+// three arrays as `valid` regions (below the stack, which bounds V).
 // Adapted for the verified subset: int instead of bool, no printf,
 // flattened graph array (graph[u*V+v], 0 = no edge).
 

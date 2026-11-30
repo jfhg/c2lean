@@ -7,7 +7,7 @@ open Ll C2Lean Dijkstra
 def M0r (M1 : Mem) (N S0 u : Nat) : Mem :=
   Mem.set (Mem.set (Mem.set M1 (N + 28) u) (4 * u + S0) 1) (N + 32) 0
 
-theorem m0r_reads {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
+theorem m0r_reads {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (_hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
     (g : ∀ p, p < N + 36 → M1.get p = M.get p) :
     (∀ w, w < V → (M0r M1 N S0 u).get (4 * w + S0) = if w = u then 1 else M.get (4 * w + S0)) ∧
     (∀ w, w < V → (M0r M1 N S0 u).get (4 * w + D0) = M.get (4 * w + D0)) ∧
@@ -23,7 +23,7 @@ theorem m0r_reads {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 1024 ≤ N) (hV1 : 1 
     have := gidx ha hb hVQ'
     dnrm []; exact g (4 * (a * V + b)) (by omega)
 
-theorem relaxV_eq {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
+theorem relaxV_eq {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
     (g : ∀ p, p < N + 36 → M1.get p = M.get p) (w : Nat) (hw : w < V) :
     relaxV (M0r M1 N S0 u) V D0 S0 u w = relaxF (fun a b => M.get (4 * (a * V + b)))
       (fun v => M.get (4 * v + D0)) (fun w => if w = u then 1 else M.get (4 * w + S0)) u w := by
@@ -31,7 +31,7 @@ theorem relaxV_eq {M M1 : Mem} {N V Q D0 S0 u : Nat} (hN : 1024 ≤ N) (hV1 : 1 
   unfold relaxV relaxF
   rw [r1 w hw, r2 w hw, r2 u hu, r3 u w hu hw]
 
-theorem round_facts {M M1 M' : Mem} {N V Q D0 S0 u c : Nat} (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
+theorem round_facts {M M1 M' : Mem} {N V Q D0 S0 u c : Nat} (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hu : u < V)
     (g : ∀ p, p < N + 36 → M1.get p = M.get p) (hn1 : M1.next = M.next)
     (hn' : M'.next = (M0r M1 N S0 u).next)
     (hrel : ∀ w, w < V → M'.get (4 * w + D0) = relaxV (M0r M1 N S0 u) V D0 S0 u w)
@@ -64,7 +64,7 @@ theorem round_facts {M M1 M' : Mem} {N V Q D0 S0 u c : Nat} (hN : 1024 ≤ N) (h
 set_option maxHeartbeats 2000000 in
 /-- One round of the `count` loop: blocks 41 … 126. -/
 theorem at41 {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hc : c < V) (hE : DEnv E N) (hS : DS M N V D0 S0) (s12 : M.get (N + 24) = c)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q) (hc : c < V) (hE : DEnv E N) (hS : DS M N V D0 S0) (s12 : M.get (N + 24) = c)
     (sN : N + 36 ≤ M.next)
     (hDb : ∀ w, w < V → M.get (4 * w + D0) ≤ 2147483647)
     (hex : ∃ w, w < V ∧ M.get (4 * w + S0) = 0)
@@ -122,7 +122,7 @@ theorem at41 {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M
   · exact (round_facts hN hV1 hV hQ hVQ hD0 hS0 hVQ' hu g hn1 hn' hrel hfr').2.2.2
 
 theorem main_loop {N V Q D0 S0 : Nat} {m₀ : Mem} {δ : Nat → Nat} {k : Cont} {D : Config → Prop}
-    (hN : 1024 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 15) (hQ : Q ≤ 225) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
+    (hN : 2147483648 ≤ N) (hV1 : 1 ≤ V) (hV : V ≤ 23169) (hQ : Q ≤ 536802561) (hVQ : V ≤ Q) (hD0 : D0 = 4 * Q) (hS0 : S0 = D0 + 4 * V) (hVQ' : V * V = Q)
     (hW0 : ∀ u v, Wv m₀ V u v > 0 → u < V ∧ v < V) (hW1 : ∀ u v, Wv m₀ V u v ≤ 1000)
     (hδ : ∀ v, v < V → IsDist (Wv m₀ V) 0 v (δ v)) :
     ∀ n c E M prev, (V - 1) - c = n → c ≤ V - 1 → DEnv E N → DS M N V D0 S0 →

@@ -15,8 +15,8 @@ def MInv (m0 : Mem) (V D0 S0 v mn idx : Nat) : Prop :=
    (idx < v ∧ m0.get (4 * idx + S0) = 0 ∧ mn = m0.get (4 * idx + D0) ∧
     ∀ w, w < v → m0.get (4 * w + S0) = 0 → m0.get (4 * idx + D0) ≤ m0.get (4 * w + D0)))
 
-theorem md_loop {N V D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop} (hN : 1024 ≤ N)
-    (hV : V ≤ 15) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 1024)
+theorem md_loop {N V D0 S0 : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop} (hN : 2147483648 ≤ N)
+    (hV : V ≤ 23169) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 2147483648)
     (hD : ∀ w, w < V → m0.get (4 * w + D0) ≤ 2147483647) :
     ∀ n v mn idx E M prev, V - v = n → MEnv E N →
       M.get N = D0 → M.get (N + 4) = S0 → M.get (N + 8) = V → M.get (N + 12) = mn →
@@ -106,7 +106,7 @@ theorem md_call {fn lbl : String} {prev : Option String} {d : String} {o0 o1 o2 
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {D : Config → Prop}
     {V D0 S0 : Nat}
     (h0 : evOperand e o0 = D0) (h1 : evOperand e o1 = S0) (h2 : evOperand e o2 = V)
-    (hN : 1024 ≤ m.next) (hV : V ≤ 15) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 1024)
+    (hN : 2147483648 ≤ m.next) (hV : V ≤ 23169) (hDS : D0 + 4 * V ≤ S0) (hS0 : S0 + 4 * V ≤ 2147483648)
     (hD : ∀ w, w < V → m.get (4 * w + D0) ≤ 2147483647)
     (hex : ∃ w, w < V ∧ m.get (4 * w + S0) = 0)
     (h : ∀ (Mp : Mem) u, Mp.next = m.next → (∀ p, p < m.next → Mp.get p = m.get p) → u < V →

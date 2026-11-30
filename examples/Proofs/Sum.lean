@@ -118,11 +118,14 @@ theorem sum_iter (m₀ : Mem) :
 
 theorem sum_flat : sum_flat_type := by
   intro c_a c_n m₀ hpre
-  have hall : (valid c_a (4 * c_n) && c_n ≤ 8 && c_a + 4 * c_n ≤ 1024 &&
+  have hall : (valid c_a (4 * c_n) && c_n ≤ 8 &&
                SmallSum (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hall
-  obtain ⟨⟨⟨_, hn⟩, harr⟩, hsmallb⟩ := hall
+  obtain ⟨⟨hval, hn⟩, hsmallb⟩ := hall
+  -- the array is a declared region below the frames (`valid`)
+  have harr : c_a + 4 * c_n ≤ 2147483648 := by
+    simp only [valid, FRAME0_val] at hval; exact of_decide_eq_true hval
   have ha : c_a + 28 < 4294967296 := by omega
   have hsmall : ∀ j, j < c_n → m₀.get (c_a + 4 * j) < 268435456 := by
     rw [SmallSum, List.all_eq_true] at hsmallb

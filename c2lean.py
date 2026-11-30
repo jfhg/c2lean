@@ -122,8 +122,8 @@ def check_vocab(mod):
                      f"  {line.strip()}")
 
 # Global variables: name -> address, assigned in the pre-pass over all
-# files (like a linker laying out .data).  Region: >= 1048576, safely
-# above caller arrays (< 1024) and alloca frames (>= 1024).
+# files (like a linker laying out .data).  Region: from 1048576 up, below
+# the stack (alloca frames start at FRAME0 = 2^31).
 GLOBALS = {}          # name -> address
 GSIZES = {}           # name -> size in bytes (Safe32: globals are live regions)
 GVALUES = []          # (addr, value) for projectG
@@ -732,6 +732,9 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
             out.append("set_option linter.unusedVariables false in")
             out.append(f"def {fname}_ccheck {cbinders} (fuel : Nat) : CVerdict :=")
             out.append("  let old : WordAt := fun p => Mem.get m\u2080 p")
+            if sem == "Safe32" and regs:
+                rlist = "[" + ", ".join(f"({a}, {n})" for a, n in regs) + "]"
+                out.append(f"  if !(fuzzRegionsOk {rlist}) then CVerdict.big else")
             out.append(f"  if {preb} then")
             out.append(f"    match {runner(sem == 'Safe32')} with")
             out.append("    | Res.val result m =>")
@@ -761,11 +764,23 @@ inductive CVerdict where
   | violated          -- ran; postcondition FALSE: counterexample
   | ub (msg : String) -- machine returned an error (UB detection, Phase 1+)
   | stuck             -- fuel exhausted: inconclusive
+  | big               -- sample declares more memory than the fuzzer samples
+                      -- (Safe32 `valid` regions over `fuzzRegionBudget`):
+                      -- skipped before the precondition is evaluated
   deriving Repr
 
 def CVerdict.tag : CVerdict → String
   | .pre => "pre" | .ok => "ok" | .violated => "VIOLATED"
-  | .ub _ => "UB" | .stuck => "stuck"
+  | .ub _ => "UB" | .stuck => "stuck" | .big => "big"
+
+/-- Sampling budget of the counterexample search: total bytes of a
+    sample's declared regions.  Keeps precondition evaluation (e.g. a
+    `SmallAt` over every element) cheap; it restricts what is SAMPLED,
+    never what a spec states. -/
+def fuzzRegionBudget : Nat := 4096
+
+def fuzzRegionsOk (rs : List (Nat × Nat)) : Bool :=
+  (rs.map (·.2)).foldl (· + ·) 0 ≤ fuzzRegionBudget
 """
 
 # Fuzz.lean (generated next to Programs.lean): the counterexample-search
@@ -799,7 +814,7 @@ def fuzzArg (g : StdGen) : Nat × StdGen :=
   | 8 => (2147483648, g)
   | _ => randNat g 0 4294967295
 
-/-- Random initial memory: random words over the 0..1024 layout. -/
+/-- Random initial memory: random words at small addresses (256 words from 0). -/
 def fillMem (g : StdGen) : Mem × StdGen :=
   let rec go (g : StdGen) (i : Nat) (m : Mem) : Mem × StdGen :=
     if i ≥ 256 then (m, g)
@@ -832,6 +847,7 @@ def main : IO Unit := do
     let mut nstuck := 0
     let mut nub := 0
     let mut nviol := 0
+    let mut nbig := 0
     for _ in List.range samples do
       let (m, g1) := fillMem g
       let (as, g2) := fuzzArgs g1 arity
@@ -839,6 +855,7 @@ def main : IO Unit := do
       match chk as m fuel with
       | CVerdict.ok => nok := nok + 1
       | CVerdict.pre => npre := npre + 1
+      | CVerdict.big => nbig := nbig + 1
       | CVerdict.stuck => nstuck := nstuck + 1
       | CVerdict.ub msg =>
         nub := nub + 1
@@ -846,7 +863,7 @@ def main : IO Unit := do
       | CVerdict.violated =>
         nviol := nviol + 1
         IO.println s!"FUZZ-FIND {name} args={as} => postcondition VIOLATED"
-    IO.println s!"FUZZ-STATS {name} ok={nok} pre={npre} stuck={nstuck} ub={nub} violated={nviol}"
+    IO.println s!"FUZZ-STATS {name} ok={nok} pre={npre} big={nbig} stuck={nstuck} ub={nub} violated={nviol}"
     findings := findings + nub + nviol
   IO.println s!"FUZZ-DONE findings={findings}"
 """
@@ -1013,7 +1030,7 @@ def main():
             prog.append(f"def {name} : Nat := {addr}")
         cells = ", ".join(f"({a}, {v})" for a, v in GVALUES)
         prog.append(f"def projectG : Mem := {{ cells := [{cells}],"
-                    " next := 1024 }")
+                    " next := 0 }")
         prog.append("")
     # the linked program: every module concatenated (like a static linker).
     # Cross-file calls resolve here; spec skeletons run against projectM.

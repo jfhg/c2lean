@@ -58,10 +58,12 @@ def GraphAtV (V : Nat) (m₀ : Mem) : Prop :=
 
 The generated skeleton binds the C parameters as arbitrary Nats; the
 layout convention (graph at 0, dist at 4·V², sptSet after it, source 0)
-is stated HERE, as reviewable hypotheses — not hidden in the call. -/
+is stated HERE, as reviewable hypotheses — not hidden in the call.  The
+size of `V` is bounded by the `valid` regions of the Safe32 spec (the
+arrays must lie below the stack), not here. -/
 
 def dij_pre (V src g d s : Nat) (m₀ : Mem) : Prop :=
-  1 ≤ V ∧ V ≤ 15 ∧ src = 0 ∧ g = 0 ∧ d = 4 * V * V ∧ s = d + 4 * V ∧
+  1 ≤ V ∧ src = 0 ∧ g = 0 ∧ d = 4 * V * V ∧ s = d + 4 * V ∧
     GraphAtV V m₀
 
 def dij_post (V d : Nat) (m₀ : Mem) (cur : Nat → Nat) : Prop :=

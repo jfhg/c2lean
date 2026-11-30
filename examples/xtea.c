@@ -41,7 +41,7 @@ void decrypt(uint32 v[2], const uint32 k[4]) {
 
 //@ semantics Safe32;
 //@ requires valid c:v 8 && valid c:k 16;
-//@ requires c:v + 8 <= 1024 && c:k + 16 <= 1024 && (c:v + 8 <= c:k || c:k + 16 <= c:v) && old c:v < 4294967296 && old (c:v + 4) < 4294967296;
+//@ requires (c:v + 8 <= c:k || c:k + 16 <= c:v) && old c:v < 4294967296 && old (c:v + 4) < 4294967296;
 //@ ensures  getAt cur c:v 0 == getAt old c:v 0 && getAt cur c:v 1 == getAt old c:v 1;
 void xtea(uint32 v[2], const uint32 k[4]) {
     encrypt(v, k);

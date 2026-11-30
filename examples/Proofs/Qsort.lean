@@ -13,7 +13,7 @@ as `SortCSpec` with a machine-checked counterexample):
 (The second historical counterexample — a small `m₀.next` letting the
 `alloca` frame clobber the caller's array — is gone: the machine now owns
 the stack, frames start at `FRAME0 = 2^31`, so that bug class is
-unrepresentable and the spec no longer carries `1024 <= m₀.next`.)
+unrepresentable and the spec carries no frame-placement hypothesis.)
 
 The remaining hypothesis (`SmallAt old c:a c:n`) lives in the `qsort.c`
 spec comment, so the *generated* `sort_cspec_type` is the corrected
@@ -27,7 +27,7 @@ open Ll Spec
 /-- The statement of `sort_cspec`, verbatim. -/
 def SortCSpec : Prop :=
   ∀ (c_a c_n : Nat) (m₀ : Mem),
-    ((let _old : WordAt := fun p => Mem.get m₀ p; validAt c_a c_n && c_n <= 8 : Bool) : Prop) →
+    ((let _old : WordAt := fun p => Mem.get m₀ p; valid c_a (4 * c_n) && c_n <= 8 : Bool) : Prop) →
     ∃ (fuel result : Nat) (m : Mem),
       runModule projectM "sort" [c_a, c_n] fuel m₀ = Res.val result m
       ∧ ((let cur : WordAt := fun p => Mem.get m p;
@@ -37,7 +37,7 @@ def SortCSpec : Prop :=
 /-- Counterexample 1: a word ≥ 2^31.  The C code compares with *signed*
     `icmp`, so 2^31 counts as −2^31 and is moved in front of 1, but
     `SortedAt` compares as `Nat`. -/
-def mBig : Mem := { cells := [(0, 1), (4, 2147483648)], next := 1024 }
+def mBig : Mem := { cells := [(0, 1), (4, 2147483648)], next := 0 }
 
 /-- Bool-valued witness check, evaluated by the kernel. -/
 def badSorted (m₀ : Mem) (fuel : Nat) : Bool :=
@@ -190,7 +190,7 @@ def PSlots (M : Mem) (N a lo hi pv i j : Nat) : Prop :=
   M.get (N+16) = i ∧ M.get (N+20) = j ∧ N + 24 ≤ M.next
 
 theorem inner1 {N a lo hi pv j : Nat} {k : Cont} {D : Config → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648) :
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648) :
     ∀ n i E M prev, hi - i = n → PEnv E N → PSlots M N a lo hi pv i j → lo ≤ i → i ≤ hi →
       (∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648) →
       (∀ i' E' M', PEnv E' N → PSlots M' N a lo hi pv i' j → M'.next = M.next →
@@ -235,7 +235,7 @@ theorem inner1 {N a lo hi pv j : Nat} {k : Cont} {D : Config → Prop}
       simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
 
 theorem inner2 {N a lo hi pv i : Nat} {k : Cont} {D : Config → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648) :
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648) :
     ∀ n j E M prev, j - lo = n → PEnv E N → PSlots M N a lo hi pv i j → lo ≤ j → j ≤ hi →
       (∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648) →
       (∀ j' E' M', PEnv E' N → PSlots M' N a lo hi pv i j' → M'.next = M.next →
@@ -351,7 +351,7 @@ def PartPost (M m0 : Mem) (a lo hi p : Nat) : Prop :=
 
 /-- Final block 73: `swap(&a[low], &a[j]); return j`. -/
 theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
-    (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
+    (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hjh : j ≤ hi) (hlh : lo ≤ hi)
     (hk : ∀ E' M', Env.get E' "82" = j → M'.next = M.next →
       (∀ p, p < M.next → M'.get p = if p = 4 * j + a then M.get (4 * lo + a)
@@ -374,7 +374,7 @@ theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
 
 /-- Block 59: `if (i < j) swap(&a[i], &a[j]);` then back to the loop head. -/
 theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
-    (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N)
+    (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hih : i ≤ hi) (hjh : j ≤ hi)
     (hsw : i < j → ∀ E' M', PEnv E' N → PSlots M' N a lo hi pv i j → M'.next = M.next →
       (∀ p, p < M.next → M'.get p = if p = 4 * j + a then M.get (4 * i + a)
@@ -417,7 +417,7 @@ theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
 /-- Loop head 17 up to the inner loops' exit (blocks 17, 21, inner1, 40, inner2). -/
 theorem at17 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M : Mem}
     {prev : Option String}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hpv : pv < 2147483648)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hpv : pv < 2147483648)
     (hE : PEnv E N) (hS : PSlots M N a lo hi pv i j) (hli : lo ≤ i) (hih : i ≤ hi)
     (hlj : lo ≤ j) (hjh : j ≤ hi)
     (hb : ∀ t, lo ≤ t → t ≤ hi → M.get (4 * t + a) < 2147483648)
@@ -457,7 +457,7 @@ theorem at17 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
     exact hexit hc _ (by simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self])
 
 theorem outer {N a lo hi pv : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop}
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ N) (hN0 : m0.next = N)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ N) (hN0 : m0.next = N)
     (hpv : pv < 2147483648)
     (hk : ∀ E' M' p, Env.get E' "82" = p → PartPost M' m0 a lo hi p →
       Reach projectM ⟨"partition", "73", some "17", [], Term.ret (Operand.reg "82"), E', M', k⟩ D) :
@@ -593,7 +593,7 @@ set_option maxHeartbeats 4000000 in
 theorem partition_call {fn lbl : String} {prev : Option String} {d x0 x1 x2 : String}
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {D : Config → Prop} {a lo hi : Nat}
     (h0 : Env.get e x0 = a) (h1 : Env.get e x1 = lo) (h2 : Env.get e x2 = hi)
-    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 1024) (hN : 1024 ≤ m.next)
+    (hlh : lo < hi) (ha : 4 * (hi + 1) + a ≤ 2147483648) (hN : 2147483648 ≤ m.next)
     (hb : ∀ t, lo ≤ t → t ≤ hi → m.get (4 * t + a) < 2147483648)
     (h : ∀ m' p, PartPost m' m a lo hi p →
       Reach projectM ⟨fn, lbl, prev, r, tm, Env.set e d p, {m' with next := m.next}, k⟩ D) :
@@ -697,7 +697,7 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
     {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} {D : Config → Prop} {a lo hiW : Nat},
     evOperand e o0 = a → evOperand e o1 = lo → evOperand e o2 = hiW →
     hiW = w32 (((lo + len : Nat) : Int) - 1) →
-    4 * (lo + len) + a ≤ 1024 → 1024 ≤ m.next →
+    4 * (lo + len) + a ≤ 2147483648 → 2147483648 ≤ m.next →
     (∀ t, lo ≤ t → t < lo + len → m.get (4 * t + a) < 2147483648) →
     (∀ m', QSPost m m' a lo len → Reach projectM ⟨fn, lbl, prev, r, tm, e, m', k⟩ D) →
     Reach projectM ⟨fn, lbl, prev,
@@ -875,24 +875,25 @@ theorem permAt_of_perm (m m₀ : Mem) (a n : Nat) (h : (segN m a 0 n).Perm (segN
 
 /-! ## The corrected top-level theorem -/
 
-/-- `sort_cspec`, with the two hypotheses the original statement is missing:
-    * `hnext`: the frame allocator starts above the caller's array
-      (the doc comment of `validAt` assumes this, but `m₀` is arbitrary);
-    * `hsmall`: every input word is `< 2^31`, so the C code's *signed*
-      comparisons agree with `SortedAt`'s `Nat` order. -/
+/-- The Flat32 counterpart of `sort_cspec`.  Of the two hypotheses the
+    original statement was missing, one is now structural (frames start at
+    `FRAME0`, above every `valid` caller region); the other is
+    `SmallAt`: every input word is `< 2^31`, so the C code's *signed*
+    comparisons agree with `SortedAt`'s `Nat` order. -/
 theorem sort_flat : sort_flat_type := by
   intro c_a c_n m₀ hpre
-  -- The frame-overlap hypothesis (`1024 <= m₀.next`) is gone: the machine
+  -- The frame-overlap hypothesis (on `m₀.next`) is gone: the machine
   -- starts frames at `FRAME0`, above every cell a spec may talk about.
   -- The surviving hypothesis is `SmallAt` (signed comparisons agree with
   -- `Nat` order below 2^31).
   have hF : FRAME0 = 2147483648 := FRAME0_val
-  have hall : (valid c_a (4 * c_n) && validAt c_a c_n &&
+  have hall : (valid c_a (4 * c_n) &&
                SmallAt (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
-  obtain ⟨h12, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
-  obtain ⟨_, hva⟩ := Bool.and_eq_true_iff.mp h12
-  have hva' : c_a + 4 * c_n ≤ 1024 := by simpa [validAt] using hva
+  obtain ⟨hva, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
+  -- the array is a declared region below the frames (`valid`)
+  have hva' : c_a + 4 * c_n ≤ 2147483648 := by
+    simp only [valid, FRAME0_val] at hva; exact of_decide_eq_true hva
   have hsmall : ∀ i, i < c_n → getAt (fun p => Mem.get m₀ p) c_a i < 2147483648 :=
     fun i hi => Spec.smallAt_bound hsmallb i hi
   let P : Config → Prop := fun d => ∃ m', stepOne projectM d = StepR.fin 0 m' ∧

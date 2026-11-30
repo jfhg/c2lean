@@ -196,7 +196,7 @@ def main : IO Unit := do
     let cells := (bufs.foldl (fun acc (b, ws) =>
       acc ++ (ws.zipIdx.map fun (w, j) => (b + 4 * j, w))) []) ++ initCells
     let regions : Ranges := bufs.map fun (b, ws) => (b, 4 * ws.length)
-    let m0 : Mem := { cells := cells, next := 1024 }
+    let m0 : Mem := { cells := cells, next := 0 }
     match runModuleSafe projectM "[FN]" args (regions ++ projectGR) [FUEL] m0 with
     | Res.val r m =>
         let bs := bufs.map fun (b, ws) =>

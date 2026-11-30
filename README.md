@@ -8,13 +8,15 @@ In the C source code `//@` spec comments express propositions about the
 Lean translation, e.g. from `qsort.c`:
 ```
 //@ using Specs.Qsort;
-//@ requires validAt c:a c:n && SmallAt old c:a c:n;
+//@ semantics Safe32;
+//@ requires valid c:a (4 * c:n);
+//@ requires SmallAt old c:a c:n;
 //@ ensures  SortedAt cur c:a c:n && PermAt cur old c:a c:n;
 ```
 Spec text is Lean: `c:name` refers to the C variable `name`, `result`
 is the return value, `m₀` the initial memory, `old`/`cur` read words out
 of the initial/final memory.  Predicates come from two places: the kernel
-vocabulary (`C2Lean/SpecLib.lean`: `WordAt`, `getAt`, `validAt`, `valid`) and
+vocabulary (`C2Lean/SpecLib.lean`: `WordAt`, `getAt`, `valid`) and
 per-corpus mathematics linked in with `//@ using`, e.g.
 `examples/Specs/Qsort.lean`, `examples/Specs/Dijkstra.lean`.
 Propositions too large for one-line clauses can be stated as named
@@ -86,7 +88,10 @@ random inputs and evaluates the *executable twin* of every Bool spec —
 the generator emits `<fn>_ccheck` next to each `<fn>_cspec_type`, same
 spec text, `Bool`-valued on concrete arguments.  A `VIOLATED` verdict
 is a counterexample to a spec somebody believes; the tool exits nonzero
-when any finding appears.  Prop-valued specs (dijkstra) are not
+when any finding appears.  For Safe32 specs the sampler skips (verdict
+`big`, counted) any sample whose declared `valid` regions exceed
+`fuzzRegionBudget` (4096 bytes) before evaluating the precondition — a
+bound on what is sampled, not on what the spec states.  Prop-valued specs (dijkstra) are not
 evaluable and are skipped.
 
 `examples/ub/` is the negative-test corpus: tiny C snippets each
