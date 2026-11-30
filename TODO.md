@@ -45,16 +45,132 @@ Rule for new proofs: never leave a stepper alternative that can lose
 at default transparency in front of a likely winner — every `apply` that
 fails on a big symbolic config is paid in full.
 
-## Phase 2 candidates (memory UB)
+## Phase 2 (memory safety) — architecture chosen, prototype green
 
-- out-of-bounds read/write (`offbyone.c` still `not-detected`)
-- use-after-return (`retlocal.c`), uninitialized reads (`uninit.c`),
-  null deref
-- `getelementptr inbounds` violations / pointer provenance
-- i64 arithmetic flags (dropped today: the machine tracks values mod
-  2^32, so 64-bit overflow is invisible; MCJIT calibration guards it)
-- `exact` flag on fdiv; `trunc nsw/nuw`; poison-as-a-value propagation
-  (today: refuse at the offending op and stop)
+### Decision: memory safety is a MONITOR over Flat32, not a new machine
+
+`C2Lean/Semantics/Safe32.lean`: `stepSafe` runs `Flat32.stepOne`
+unchanged and keeps a `Mon` (live allocations + initialised ranges) beside
+the config.  Before each step `Mon.check` refuses an out-of-bounds
+load/store or an uninitialised read (`UB: …`); after it, `Mon.next`
+records `alloca`s, stores, and frame pops (returning into `retTo n` drops
+everything at or above `n` — frames are bump-allocated, so that is
+exactly the callee's frame; dangling pointers to popped locals then fail
+the bounds check for free).
+
+This answers both worries — harder proofs, and wanting several semantics:
+
+- **Proofs decompose.**  `runSafe_of_flat`: a Flat32 result plus
+  `SafeRun` (the monitor never fires along the *Flat32* run) is the same
+  Safe32 result.  So a Safe32 spec = the existing functional proof
+  (unchanged) + a separate memory-safety obligation.  Neither proof knows
+  about the other; the obligation can also be attempted first, alone.
+- **Semantics form a refinement chain, not separate worlds.**
+  `runSafe_val`: every Safe32 result is a Flat32 result, so a Safe32 spec
+  IMPLIES its Flat32 counterpart.  Choosing the stronger semantics never
+  loses anything, and a corpus can prove Flat32 first and upgrade later.
+- **Flat32 stays put.**  All 10 proofs are untouched; Flat32 remains a
+  selectable semantics (cheap, functional correctness only).
+
+Evidence (all in the gate): `Proofs/TwiceSafe.lean` proves `twice` under
+Safe32 as `twice_cspec` + a ~25-line mechanical `twice_saferun`; scratch
+runs of the UB corpus give `offbyone` -> `UB: store out of bounds`,
+`uninit` -> `UB: read of uninitialised memory`, correct array code ->
+same result as Flat32, an under-declared region -> refused; `offbyone`
+with an adjacent allocated array -> accepted (by decision), with the
+region ending mid-word -> refused (byte granularity).
+
+### Steps, in order
+
+1. **`SReach`** — the `Reach` analogue over `(Config, Mon)` with a
+   `runSafe` transfer lemma, plus a `safeStep` tactic pairing each
+   `stepOneX` step with its `Mon.check` discharge.  `SafeRun` is
+   fuel-indexed, which is fine for straight-line code (twice) but loops
+   need the `Reach`-style "∃ n" form.  Then generic monitor lemmas: caller
+   regions (< FRAME0) survive every frame pop; `covers` is monotone under
+   push; a frame invariant "live = regions ++ this frame's slots".
+2. **Port the small specs** (swap, sum, globals, addtwice) to Safe32 by
+   decomposition.  Measure obligation size vs functional-proof size —
+   this is the real answer to "do proofs get harder?".
+3. **Generator: semantics selector + region clause** (see the selector
+   section below): `//@ semantics Safe32;` makes the generated statement
+   quantify over `runModuleSafe` and take its regions from the spec
+   (e.g. `//@ requires valid c:a (4 * c:n);`).  The fuzzer and the UB
+   corpus switch per file; flip offbyone/uninit in the manifest.
+4. ~~`getelementptr inbounds`~~ — dropped by decision (no provenance;
+   see Decisions below).
+5. **Port qsort and dijkstra**; replace the 1024-byte layout and
+   dijkstra's `V ≤ 15` cap with declared regions.
+6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
+   Phase 1 UBSan check), and implement `//@ modifies` (the allocation
+   table makes frame conditions easy to state).
+
+Guards to add before step 2: a per-module proof-time budget in
+`tools/check.sh` (Phase 1 showed tactic cost can grow geometrically
+without any error until a timeout), and the open Phase 1 UBSan check.
+
+### Decisions (2026-11-30)
+
+- **Region clause: a new `valid` predicate** (not `validAt`), meaning
+  "allocated and initialised" — `//@ requires valid c:a (4 * c:n);`.
+  Lands with the generator work in step 3.
+- **Byte granularity now** (done in the prototype): allocations and init
+  marks are byte ranges; an access needs every byte allocated (and, for a
+  load, initialised).  Today's accesses are all 4 bytes (`accessBytes`);
+  i8 accesses later just pass a different width.  Proof-side, coverage is
+  shown with `Ranges.covers_of_mem` (one range containing the access), so
+  obligations never unfold the byte loop.
+- **No provenance, no `inbounds` check**: touching ANOTHER allocated
+  object (adjacent array, neighbouring local), or straddling two adjacent
+  allocations, is accepted.  Documented in `Safe32.lean` and the README
+  ("Known model boundaries").  Step 4 above is therefore dropped.
+  Consequence for the corpus: `offbyone.c` is detected only when the
+  byte past the array is unallocated — keep its manifest row's regions
+  that way.  Provenance was reconsidered and rejected: it needs shadow
+  provenance for every register and memory cell, propagated through plain
+  `add` (Flat32 has no pointer type; -O1 does address arithmetic with
+  `add`), and would roughly double the safety obligation of -O0 code.
+
+### Planned: guard gaps between allocations (accepted today, caught later)
+
+Adjacent-object overflow is ACCEPTED TODAY; the plan to catch the common
+case (overrun/underrun by less than the gap: `a[n]`, `a[-1]`) is gaps
+between allocations, like ASan red zones.  Not scheduled yet.
+
+1. **Caller regions** — with `valid` (step 3): `valid` additionally
+   requires the 4 bytes after each declared region to lie in no other
+   declared region.  No machine change, one more hypothesis in proofs.
+   Price: specs no longer cover callers passing two adjacent pieces of
+   one buffer (narrower, never wrong).
+2. **Globals** — generator: `GLOBAL_BASE + 4 * index` gets a gap.  Only
+   proofs that hardcode global addresses shift.
+3. **Stack (`alloca`)** — change Flat32's `alloca` ONCE, globally, to bump
+   by `roundup4 n + gap`.  Flat32 and Safe32 then still execute the same
+   run, so `runSafe_eq`/`runSafe_of_flat` stay intact.  Cost: a one-time
+   mechanical update of hardcoded frame offsets — ~86 occurrences in 7
+   files on 2026-11-30 (Qsort 26, DijMain 20, DijLoops 19, Swap 11,
+   DijMin 5, Addtwice 3, Sorting 2), mostly in the frame-layout Props
+   (`PEnv`/`MEnv`/`DEnv`) and omega side goals.  Do it BEFORE many Safe32
+   proofs exist; the churn grows with every proof that hardcodes offsets.
+   Flat32 addresses are already fictional (frames at 2^31) and MCJIT
+   calibration compares results, not addresses.
+   REJECTED alternative: a gap only Safe32 uses — Flat32 and Safe32 would
+   run different layouts, breaking the decomposition; repairing it needs
+   a layout-independence theorem, hard because programs can observe
+   addresses (pointer comparison).
+4. Then add a UB-corpus row: `offbyone` with two adjacent caller arrays
+   -> must be detected.
+
+Still missed with gaps: strides that jump the gap (`a[n+5]`), and
+overflow within one object (array field into the next struct field —
+ASan misses that too).
+
+### Still open / queued
+
+- Frontend gap found by the corpus: calls returning `ptr` are refused,
+  so `retlocal.c` cannot be exercised through a caller yet.
+- From Phase 1: UBSan cross-check (the one missing exit criterion),
+  `exact` flag, `trunc nsw/nuw`, i64 flags.
 
 ## Deferred / misc
 
@@ -74,7 +190,7 @@ fails on a big symbolic config is paid in full.
   less hand-built.  (`Proofs/Reach.lean` is the current substrate: a
   step-indexed reachability relation + `runI`/`brn` stepping tactics.)
 
-## Semantics selector in spec comments (parked until 2nd semantics exists)
+## Semantics selector in spec comments (2nd semantics now exists: Safe32)
 
 Idea: `//@ semantics Flat32;` per file (or per function), so the C author
 chooses which interpreter the propositions quantify over.
@@ -91,8 +207,11 @@ Res.val result m`.  A selector would swap that clause's interpreter and
 import the chosen model's vocabulary namespace.  Precedent for per-file
 generator directives: `//@ optimize O1`.
 
-Natural first consumers: Flat64 (i64), byte-granularity memory (i8/
-strings), the idealized-Nat + refinement style from the bflean era.
+Natural first consumers: Safe32 (Phase 2 — first in line), Flat64 (i64),
+byte-granularity memory (i8/strings), the idealized-Nat + refinement
+style from the bflean era.  Each new semantics should come with its
+refinement theorem against Flat32 (as `runSafe_val` does), so the
+semantics form a chain and a stronger spec implies the weaker ones.
 
 Design rule if/when built: the selector MUST bind both the interpreter
 AND the spec-vocabulary meanings together.  Same spec text silently

@@ -114,6 +114,16 @@ direct reduction on a loop run diverges).
 - Memory is total: unallocated reads return 0 (LLVM calls them poison);
   no `free`, no detection of memory UB (out-of-bounds, use-after-return,
   uninitialised reads).  Safety of memory is a precondition of each spec.
+  Phase 2 (in progress) adds the Safe32 semantics: Flat32 plus a monitor
+  (`C2Lean/Semantics/Safe32.lean`) that refuses accesses to unallocated
+  memory, dangling frame pointers and uninitialised reads, at byte
+  granularity.  **It has no pointer provenance:** an access that runs out
+  of one array into another *allocated* object (a neighbouring array or
+  local), or straddles two adjacent allocations, is accepted, although C
+  calls it UB.  A Safe32 proof therefore guarantees "only allocated,
+  initialised memory is touched", not "every access stays within the
+  object its pointer came from"  Guard gaps between allocations, which would catch
+  the common small overruns, are planned (TODO.md, Phase 2).
   Integer arithmetic UB is detected (Phase 1): `nsw`/`nuw`/shift/division
   violations make the machine refuse the run (`StepR.err "UB: <op>"`),
   so every spec must — and does, via its proof — exclude them.
