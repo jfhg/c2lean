@@ -61,6 +61,61 @@ theorem Ranges.below_cons_self {rs : Ranges} {n w : Nat} :
     Ranges.below ((n, w) :: rs) n = rs.below n := by
   simp [Ranges.below]
 
+/-! ## Monitor growth: `Mon.Le`
+
+`Mon.Le mo mo' n`: every word below `n` that `mo` covers (allocated, and
+separately initialised) is still covered in `mo'`.  It is what a callee
+or a loop iteration hands back to the caller: pushes (alloca, store)
+only add ranges, and a frame pop at `n` keeps everything below `n`.
+Continuations in multi-function proofs (qsort) quantify over the new
+monitor together with a `Mon.Le` fact instead of a concrete list. -/
+
+/-- One word at `p` is allocated and initialised. -/
+def Mon.Ok (mo : Mon) (p : Nat) : Prop :=
+  mo.live.covers p accessBytes = true ∧ mo.init.covers p accessBytes = true
+
+def Mon.Le (mo mo' : Mon) (n : Nat) : Prop :=
+  ∀ p, p + accessBytes ≤ n →
+    (mo.live.covers p accessBytes = true → mo'.live.covers p accessBytes = true) ∧
+    (mo.init.covers p accessBytes = true → mo'.init.covers p accessBytes = true)
+
+theorem Mon.Le.refl (mo : Mon) (n : Nat) : Mon.Le mo mo n := fun _ _ => ⟨id, id⟩
+
+theorem Mon.Le.trans {mo₁ mo₂ mo₃ : Mon} {n : Nat} (h₁ : Mon.Le mo₁ mo₂ n)
+    (h₂ : Mon.Le mo₂ mo₃ n) : Mon.Le mo₁ mo₃ n :=
+  fun p hp => ⟨fun h => (h₂ p hp).1 ((h₁ p hp).1 h), fun h => (h₂ p hp).2 ((h₁ p hp).2 h)⟩
+
+theorem Mon.Le.mono {mo mo' : Mon} {n n' : Nat} (h : Mon.Le mo mo' n) (hn : n' ≤ n) :
+    Mon.Le mo mo' n' := fun p hp => h p (by omega)
+
+theorem Mon.Le.push_live (mo : Mon) (r : Nat × Nat) (n : Nat) :
+    Mon.Le mo ⟨r :: mo.live, mo.init⟩ n := fun _ _ => ⟨Ranges.covers_tail, id⟩
+
+theorem Mon.Le.push_init (mo : Mon) (r : Nat × Nat) (n : Nat) :
+    Mon.Le mo ⟨mo.live, r :: mo.init⟩ n := fun _ _ => ⟨id, Ranges.covers_tail⟩
+
+theorem Mon.Le.pop {mo mo' : Mon} {n : Nat} (h : Mon.Le mo mo' n) :
+    Mon.Le mo (mo'.pop n) n :=
+  fun p hp => ⟨fun hl => Ranges.covers_below ((h p hp).1 hl) hp,
+               fun hi => Ranges.covers_below ((h p hp).2 hi) hp⟩
+
+theorem Mon.Ok.of_le {mo mo' : Mon} {n p : Nat} (h : Mon.Ok mo p) (hle : Mon.Le mo mo' n)
+    (hp : p + accessBytes ≤ n) : Mon.Ok mo' p :=
+  ⟨(hle p hp).1 h.1, (hle p hp).2 h.2⟩
+
+/-- Close `Mon.Le mo mo' n` where `mo'` is `mo` under a stack of pushes,
+    optionally popped at `n`. -/
+syntax "monle" : tactic
+macro_rules
+  | `(tactic| monle) =>
+    `(tactic| (intro p hp; refine ⟨fun h => ?_, fun h => ?_⟩ <;>
+        ((try simp only [Mon.pop])
+         first
+          | (apply Ranges.covers_below
+             · repeat (first | exact h | apply Ranges.covers_tail)
+             · simp only [accessBytes] at hp ⊢; omega)
+          | (repeat (first | exact h | apply Ranges.covers_tail)))))
+
 /-! ## The relation -/
 
 inductive SReach (mod : Module) : Config → Mon → (Config → Mon → Prop) → Prop

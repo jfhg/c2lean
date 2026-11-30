@@ -50,6 +50,8 @@ void quickSort(int arr[], int low, int high) {
     }
 }
 
+//@ semantics Safe32;
+//@ requires valid c:a (4 * c:n);
 //@ requires validAt c:a c:n && SmallAt old c:a c:n;
 //@ ensures  SortedAt cur c:a c:n && PermAt cur old c:a c:n;
 void sort(int *a, int n) {

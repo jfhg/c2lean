@@ -100,7 +100,7 @@ region ending mid-word -> refused (byte granularity).
    bounds/init check was discharged automatically by the stepping
    tactics; the manual extra is the monitor facts in loop invariants
    (`hL`/`hI` in `sum_iter_safe`) and the region setup.  Globals (get,
-   bump, read_counter) not yet ported (globals are already regions).
+   bump, read_counter) ported too (`Proofs/GlobalsSafe.lean`).
 3. ✅ **Generator**: per-FUNCTION `//@ semantics Safe32;` (per function,
    not per file: `swap` lives in qsort.c and must not force qsort to
    migrate with it).  `valid a n` (SpecLib: `a + n ≤ FRAME0`) conjuncts
@@ -114,12 +114,27 @@ region ending mid-word -> refused (byte granularity).
    build after `make gen` — a pre-existing bug found by mutation test).
 4. ~~`getelementptr inbounds`~~ — dropped by decision (no provenance;
    see Decisions below).
-5. **Port qsort and dijkstra** (next); replace the 1024-byte layout and
-   dijkstra's `V ≤ 15` cap with declared regions.  These are the real
-   test of proof cost: -O0 frames, spilled pointers, callee frames inside
-   loops (swap inside partition), loop invariants over a monitor that
-   GROWS (init marks pushed per store).  Expect to need monitor-invariant
-   lemmas of the form "covers is preserved by push/pop" in loop lemmas.
+5. **Port qsort and dijkstra.**
+   - ✅ **qsort** (`Proofs/QsortSafe.lean`; `sort_cspec` and `swap_cspec`
+     audited under Safe32, `valid c:a (4 * c:n)`).  Same architecture as
+     the Flat32 proof (continuation-passing lemmas, same loop invariants),
+     plus two monitor abstractions in `SReach.lean`: `Mon.Ok mo p` (word
+     allocated + initialised) for what a lemma's code touches, and
+     `Mon.Le mo mo' n` (everything below `n` stays covered) in
+     continuations — pushes only add, a frame pop keeps what is below the
+     frame, so callees and loop iterations hand back a `Mon.Le` fact and
+     invariants transfer with `Mon.Ok.of_le` / `PMon.of_le`.  Size: 755
+     lines vs 628 for the ported Flat32 lemmas (+20%; 50 lines are the
+     one-time tactic + `PMon` setup).  Every per-access check is still
+     discharged by the stepping tactics.  `outer`/`qs_call` were derived
+     from the Flat32 text by scripted substitution.  The 1024-byte layout
+     bound (`validAt`) is still in the spec alongside `valid`; dropping it
+     needs the Flat32-side bounds reworked too (TODO).
+   - **dijkstra** (6 proof modules) and **xtea** remain on Flat32.
+     xtea's loops touch no memory (all accesses in the entry/exit blocks),
+     so its port should be mostly `Reach` -> `SReach` with an unchanged
+     monitor; dijkstra is the -O0 multi-loop case like qsort and should
+     reuse `Mon.Ok`/`Mon.Le` the same way.
 6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
    Phase 1 UBSan check), and implement `//@ modifies` (the allocation
    table makes frame conditions easy to state).

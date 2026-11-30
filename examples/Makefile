@@ -29,7 +29,7 @@ STRICT ?= 1
 SRC := $(wildcard *.c)
 GREEN := Reach SReach Twice TwiceSafe Addtwice Globals Sum Sorting Swap Qsort DijInfra DijGraph DijkstraSpec Dijkstra \
   DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec Xtea SumSafe \
-  SwapSafe AddtwiceSafe GlobalsSafe
+  SwapSafe AddtwiceSafe GlobalsSafe QsortSafe
 # proof files mid-migration (excluded from the aggregator):
 PENDING_PROOFS :=
 # specs (bare fn names) whose proofs live in PENDING_PROOFS:

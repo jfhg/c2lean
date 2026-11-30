@@ -880,17 +880,18 @@ theorem permAt_of_perm (m m₀ : Mem) (a n : Nat) (h : (segN m a 0 n).Perm (segN
       (the doc comment of `validAt` assumes this, but `m₀` is arbitrary);
     * `hsmall`: every input word is `< 2^31`, so the C code's *signed*
       comparisons agree with `SortedAt`'s `Nat` order. -/
-theorem sort_cspec : sort_cspec_type := by
+theorem sort_flat : sort_flat_type := by
   intro c_a c_n m₀ hpre
   -- The frame-overlap hypothesis (`1024 <= m₀.next`) is gone: the machine
   -- starts frames at `FRAME0`, above every cell a spec may talk about.
   -- The surviving hypothesis is `SmallAt` (signed comparisons agree with
   -- `Nat` order below 2^31).
   have hF : FRAME0 = 2147483648 := FRAME0_val
-  have hall : (validAt c_a c_n &&
+  have hall : (valid c_a (4 * c_n) && validAt c_a c_n &&
                SmallAt (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
-  obtain ⟨hva, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
+  obtain ⟨h12, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
+  obtain ⟨_, hva⟩ := Bool.and_eq_true_iff.mp h12
   have hva' : c_a + 4 * c_n ≤ 1024 := by simpa [validAt] using hva
   have hsmall : ∀ i, i < c_n → getAt (fun p => Mem.get m₀ p) c_a i < 2147483648 :=
     fun i hi => Spec.smallAt_bound hsmallb i hi
