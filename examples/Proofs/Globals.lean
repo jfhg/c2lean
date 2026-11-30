@@ -17,7 +17,7 @@ set_option maxRecDepth 200000
 namespace C2Lean
 open Ll Spec
 
-theorem get_cspec : get_cspec_type := by
+theorem get_flat : get_flat_type := by
   intro c_i m₀ hpre
   simp at hpre                      -- decide(...) = true  ==>  c_i < 4
   refine ⟨100, _, _, rfl, ?_⟩
@@ -32,7 +32,7 @@ theorem get_cspec : get_cspec_type := by
         hz, hw, hne, Mem.get_set_same, Mem.get_set_other]
   rw [show (4 : Nat) * c_i + 1048580 = 1048580 + 4 * c_i by omega]
 
-theorem bump_cspec : bump_cspec_type := by
+theorem bump_flat : bump_flat_type := by
   intro m₀ hpre
   simp at hpre
   have hb : m₀.get 1048576 < 2147483647 := by
@@ -62,7 +62,7 @@ theorem bump_cspec : bump_cspec_type := by
     rw [Mem.get_set_same, hw]
     exact beq_self_eq_true _
 
-theorem read_counter_cspec : read_counter_cspec_type := by
+theorem read_counter_flat : read_counter_flat_type := by
   intro m₀ _
   refine ⟨100, _, _, rfl, ?_⟩
   simp [read_counterF, Env.set, List.zip, evOperand, counter]
