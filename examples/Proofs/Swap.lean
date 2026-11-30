@@ -19,11 +19,12 @@ set_option maxRecDepth 400000
 namespace C2Lean
 open Ll Spec
 
-theorem swap_cspec : swap_cspec_type := by
+theorem swap_flat : swap_flat_type := by
   intro c_a c_b m₀ hpre
-  simp at hpre                      -- decide(...) = true  ==>  the conjunction
-  obtain ⟨ha, hb⟩ := hpre           -- c_a, c_b < 2^31
+  simp [valid] at hpre              -- decide(...) = true  ==>  the conjunction
   have hF : FRAME0 = 2147483648 := FRAME0_val
+  have ha : c_a < 2147483648 := by omega
+  have hb : c_b < 2147483648 := by omega
   refine ⟨25, 0, _, rfl, ?_⟩
   simp [swapF, Env.set, List.zip, evOperand, roundup4]
   by_cases he : c_a = c_b

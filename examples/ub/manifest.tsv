@@ -1,7 +1,17 @@
-# file	function	arity	fuel	expect
+# file	function	arity	fuel	expect	[semantics]	[regions: fun as => Ranges]	[pre: fun as => Bool]
+# Flat32 rows document what the functional semantics does NOT check;
+# Safe32 rows are the Phase 2 acceptance tests.
 sovfl.c	sovfl	2	500	detected
 shift32.c	shift32	2	500	detected
 divzero.c	divzero	2	500	detected
 offbyone.c	offbyone	2	2000	not-detected
 retlocal.c	retlocal	1	500	not-detected
 uninit.c	uninit	1	500	not-detected
+offbyone.c	offbyone	2	2000	detected	Safe32	fun as => [(as.getD 0 0, 4 * as.getD 1 0)]	fun as => as.getD 1 0 ≤ 16 && as.getD 0 0 + 4 * as.getD 1 0 + 4 ≤ 1024
+# adjacent allocated array after `a`: ACCEPTED by decision (no provenance;
+# guard gaps planned, see TODO.md Phase 2) — flips to `detected` with gaps
+offbyone.c	offbyone	2	2000	not-detected	Safe32	fun as => [(as.getD 0 0, 4 * as.getD 1 0), (as.getD 0 0 + 4 * as.getD 1 0, 4)]	fun as => as.getD 1 0 ≤ 16 && as.getD 0 0 + 4 * as.getD 1 0 + 4 ≤ 1024
+uninit.c	uninit	1	500	detected	Safe32
+# returning &local is only UB once dereferenced; the frontend cannot yet
+# translate a caller that does (calls returning `ptr` are refused)
+retlocal.c	retlocal	1	500	not-detected	Safe32

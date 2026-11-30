@@ -14,12 +14,31 @@ Lean translation, e.g. from `qsort.c`:
 Spec text is Lean: `c:name` refers to the C variable `name`, `result`
 is the return value, `m₀` the initial memory, `old`/`cur` read words out
 of the initial/final memory.  Predicates come from two places: the kernel
-vocabulary (`C2Lean/SpecLib.lean`: `WordAt`, `getAt`, `validAt`) and
+vocabulary (`C2Lean/SpecLib.lean`: `WordAt`, `getAt`, `validAt`, `valid`) and
 per-corpus mathematics linked in with `//@ using`, e.g.
 `examples/Specs/Qsort.lean`, `examples/Specs/Dijkstra.lean`.
 Propositions too large for one-line clauses can be stated as named
 Props: `//@ requires Prop some_pre ...;` / `//@ ensures Prop some_post ...;`
 (see `dijkstra.c`).
+
+### Choosing a semantics
+
+Each spec picks the machine its statement quantifies over, with a
+per-function clause:
+```
+//@ semantics Safe32;
+//@ requires valid c:a (4 * c:n);
+```
+- **Flat32** (default): functional correctness; integer UB (`nsw`/`nuw`
+  overflow, bad shifts, division by zero) makes the run fail.
+- **Safe32**: Flat32 plus a memory-safety monitor
+  (`C2Lean/Semantics/Safe32.lean`): every load/store must hit allocated
+  memory, every load initialised memory, and dangling frame pointers are
+  caught.  The caller's memory is declared with `valid <addr> <bytes>`
+  conjuncts in `requires` (allocated and initialised; must lie below the
+  stack); globals are always allocated.  A Safe32 spec implies its
+  Flat32 counterpart (`runSafe_val`; emitted as `<fn>_flat_type`).
+  See "Known model boundaries" for what Safe32 does not check.
 
 Proofs are provided externally in `examples/Proofs/`; the generated
 statement is a named `Prop` constant, so the kernel itself guarantees a
@@ -94,7 +113,10 @@ generated `examples/build/C2Lean/Programs.lean` (ASTs + spec
 statements).  Then ask for a proof of the respective `<fn>_cspec`.
 For anything with a loop the prover will also want
 `examples/Proofs/Reach.lean` (step-indexed machinery for symbolic runs:
-direct reduction on a loop run diverges).
+direct reduction on a loop run diverges).  A Safe32 spec additionally needs
+`C2Lean/Semantics/Safe32.lean` and `examples/Proofs/SReach.lean` (the
+same machinery over machine + monitor; `Proofs/SumSafe.lean` is the
+worked loop example).
 
 ## What must be trusted
 
@@ -114,7 +136,8 @@ direct reduction on a loop run diverges).
 - Memory is total: unallocated reads return 0 (LLVM calls them poison);
   no `free`, no detection of memory UB (out-of-bounds, use-after-return,
   uninitialised reads).  Safety of memory is a precondition of each spec.
-  Phase 2 (in progress) adds the Safe32 semantics: Flat32 plus a monitor
+  Phase 2 (in progress) adds the Safe32 semantics (opt-in per spec, see
+  "Choosing a semantics"): Flat32 plus a monitor
   (`C2Lean/Semantics/Safe32.lean`) that refuses accesses to unallocated
   memory, dangling frame pointers and uninitialised reads, at byte
   granularity.  **It has no pointer provenance:** an access that runs out

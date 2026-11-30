@@ -6,9 +6,13 @@ is that the machine must NOT silently swallow the bug.  `manifest.tsv`
 lists, per entry: file, function, parameter count, fuel, and the verdict
 expected from the current semantics.
 
-Today (wrapping, total-memory semantics) no entry is detectable, so the
-expected verdict is `not-detected` everywhere — that is the acceptance
-baseline Phases 1–2 flip, entry by entry, to `detected`.
+Rows run under Flat32 (default) or Safe32 (6th column, with the caller's
+regions and an optional sample precondition in columns 7–8).  Flat32
+detects the integer UB (Phase 1: sovfl, shift32, divzero); Safe32 adds
+memory UB (Phase 2: offbyone, uninit).  Deliberately NOT detected, each
+with a row documenting it: an overflow into an adjacent ALLOCATED object
+(no provenance; guard gaps planned), and retlocal (only UB once
+dereferenced, and the frontend cannot yet translate such a caller).
 
     python3 tools/ub_check.py        # from the repo root
 

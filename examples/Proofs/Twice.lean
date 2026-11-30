@@ -25,7 +25,7 @@ theorem twice_binUB (x : Nat) (h : x < 1073741824) :
   simp [binUB, sovf32, sgn_id x (by omega)]
   omega
 
-theorem twice_cspec : twice_cspec_type := by
+theorem twice_flat : twice_flat_type := by
   intro c_x m₀ hpre
   simp at hpre
   have hu := twice_binUB c_x (by omega)

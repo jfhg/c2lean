@@ -116,15 +116,13 @@ theorem sum_iter (m₀ : Mem) :
               [hE0, hE1, hE5, hE12, hE11, hM, hw', hsbound, hsb, ha, hUBadd])
         hk
 
-theorem sum_cspec : sum_cspec_type := by
+theorem sum_flat : sum_flat_type := by
   intro c_a c_n m₀ hpre
-  have hall : (c_n ≤ 8 && c_a + 4 * c_n ≤ 1024 &&
+  have hall : (valid c_a (4 * c_n) && c_n ≤ 8 && c_a + 4 * c_n ≤ 1024 &&
                SmallSum (fun p => Mem.get m₀ p) c_a c_n) = true := by
     simpa using hpre
-  obtain ⟨h12, hsmallb⟩ := Bool.and_eq_true_iff.mp hall
-  obtain ⟨hn0, harr0⟩ := Bool.and_eq_true_iff.mp h12
-  have hn : c_n ≤ 8 := of_decide_eq_true hn0
-  have harr : c_a + 4 * c_n ≤ 1024 := of_decide_eq_true harr0
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hall
+  obtain ⟨⟨⟨_, hn⟩, harr⟩, hsmallb⟩ := hall
   have ha : c_a + 28 < 4294967296 := by omega
   have hsmall : ∀ j, j < c_n → m₀.get (c_a + 4 * j) < 268435456 := by
     rw [SmallSum, List.all_eq_true] at hsmallb

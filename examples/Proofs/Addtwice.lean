@@ -44,7 +44,7 @@ theorem twice_call {fn lbl d : String} {prev : Option String} {a : Operand}
     w32_add x x (by omega)]
   exact h
 
-theorem addtwice_cspec : addtwice_cspec_type := by
+theorem addtwice_flat : addtwice_flat_type := by
   intro c_a c_b m₀ hpre
   simp at hpre
   have hF : FRAME0 = 2147483648 := FRAME0_val

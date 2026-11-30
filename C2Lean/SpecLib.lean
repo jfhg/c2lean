@@ -31,4 +31,13 @@ def getAt (w : WordAt) (a i : Nat) : Nat := w (a + 4 * i)
     in-bounds iff they stay below 1024. -/
 def validAt (a n : Nat) : Bool := a + 4 * n ≤ 1024
 
+/-- Safe32 (`//@ semantics Safe32;`) caller region: `n` BYTES at `a` are
+    allocated and initialised by the caller.  Besides this bound (caller
+    memory lies below the frames at `FRAME0`, so no frame pop can drop
+    it), each `valid a n` conjunct of a Safe32 `requires` is extracted by
+    the generator into the region list the run starts with — that is
+    where "allocated and initialised" is enforced.  Rejected anywhere
+    else (Flat32 specs, `ensures`, under `||`). -/
+def valid (a n : Nat) : Bool := a + n ≤ Ll.FRAME0
+
 end Spec

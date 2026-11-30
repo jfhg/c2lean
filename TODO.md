@@ -82,38 +82,62 @@ region ending mid-word -> refused (byte granularity).
 
 ### Steps, in order
 
-1. **`SReach`** — the `Reach` analogue over `(Config, Mon)` with a
-   `runSafe` transfer lemma, plus a `safeStep` tactic pairing each
-   `stepOneX` step with its `Mon.check` discharge.  `SafeRun` is
-   fuel-indexed, which is fine for straight-line code (twice) but loops
-   need the `Reach`-style "∃ n" form.  Then generic monitor lemmas: caller
-   regions (< FRAME0) survive every frame pop; `covers` is monotone under
-   push; a frame invariant "live = regions ++ this frame's slots".
-2. **Port the small specs** (swap, sum, globals, addtwice) to Safe32 by
-   decomposition.  Measure obligation size vs functional-proof size —
-   this is the real answer to "do proofs get harder?".
-3. **Generator: semantics selector + region clause** (see the selector
-   section below): `//@ semantics Safe32;` makes the generated statement
-   quantify over `runModuleSafe` and take its regions from the spec
-   (e.g. `//@ requires valid c:a (4 * c:n);`).  The fuzzer and the UB
-   corpus switch per file; flip offbyone/uninit in the manifest.
+1. ✅ **`SReach`** (`Proofs/SReach.lean`): `Reach` over `(Config, Mon)`
+   with `SReach.runSafe`/`toRun`/`toRunQ` transfer lemmas, flat step
+   lemmas per instruction, and tactics `sstep`/`srun`/`srunF`/`sbrtF`/
+   `sbrnF`/`covers`.  DESIGN CHANGE vs the original plan: new proofs walk
+   the run ONCE (single walk), with one `covers` side goal per memory
+   access — the Phase 1 `binUB` pattern — instead of a Flat32 proof plus a
+   separate `SafeRun` walk.  Reason: safety facts need the functional loop
+   invariants (`a[i]` is in bounds BECAUSE `i < n`), so a separate walk
+   would restate them.  Decomposition (`runSafe_of_flat`) stays available
+   and is regression-tested (`twice_cspec_decomp`).  Pure instructions
+   reuse `stepOneX` unchanged (`SReach.pure`).
+2. ✅ **Small specs ported**: twice, addtwice (calls + frame pops), sum
+   (loop over a caller array), swap (accesses through caller pointers,
+   aliasing allowed).  Measured (non-blank, non-comment lines, Flat32 vs
+   Safe32): sum 176 vs 161, swap 50 vs 35, addtwice 85 vs 48 — every
+   bounds/init check was discharged automatically by the stepping
+   tactics; the manual extra is the monitor facts in loop invariants
+   (`hL`/`hI` in `sum_iter_safe`) and the region setup.  Globals (get,
+   bump, read_counter) not yet ported (globals are already regions).
+3. ✅ **Generator**: per-FUNCTION `//@ semantics Safe32;` (per function,
+   not per file: `swap` lives in qsort.c and must not force qsort to
+   migrate with it).  `valid a n` (SpecLib: `a + n ≤ FRAME0`) conjuncts
+   are extracted into the region list of `runModuleSafe`; rejected under
+   Flat32, in `ensures`, or anywhere but a top-level `&&` conjunct.  A
+   Safe32 spec also emits `<fn>_flat_type` (its Flat32 counterpart; the
+   old Flat32 proofs live on as `<fn>_flat`).  Globals are always regions
+   (`projectGR`).  Fuzzer and UB corpus run Safe32 rows: `offbyone` and
+   `uninit` are detected; the adjacent-array row is (by decision) not.
+   `fuzz.py` now rebuilds the program first (it used to fuzz a STALE
+   build after `make gen` — a pre-existing bug found by mutation test).
 4. ~~`getelementptr inbounds`~~ — dropped by decision (no provenance;
    see Decisions below).
-5. **Port qsort and dijkstra**; replace the 1024-byte layout and
-   dijkstra's `V ≤ 15` cap with declared regions.
+5. **Port qsort and dijkstra** (next); replace the 1024-byte layout and
+   dijkstra's `V ≤ 15` cap with declared regions.  These are the real
+   test of proof cost: -O0 frames, spilled pointers, callee frames inside
+   loops (swap inside partition), loop invariants over a monitor that
+   GROWS (init marks pushed per store).  Expect to need monitor-invariant
+   lemmas of the form "covers is preserved by push/pop" in loop lemmas.
 6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
    Phase 1 UBSan check), and implement `//@ modifies` (the allocation
    table makes frame conditions easy to state).
 
-Guards to add before step 2: a per-module proof-time budget in
-`tools/check.sh` (Phase 1 showed tactic cost can grow geometrically
-without any error until a timeout), and the open Phase 1 UBSan check.
+Guards: ✅ per-module proof-time budget in `tools/check.sh`
+(`PROOF_TIME_BUDGET`, default 180 s; only rebuilt modules are timed).
+Still open: the Phase 1 UBSan cross-check.
+
+Lessons from the ports (tactic hazards, same family as Phase 1):
+`assumption` must be `with_reducible` in `coversSearch` (else it unfolds
+`covers` over `FRAME0 = 2^31` against any `Bool` hypothesis); `done`
+checks ALL goals, so `covers` runs under `focus`.
 
 ### Decisions (2026-11-30)
 
 - **Region clause: a new `valid` predicate** (not `validAt`), meaning
   "allocated and initialised" — `//@ requires valid c:a (4 * c:n);`.
-  Lands with the generator work in step 3.
+  Implemented (step 3).
 - **Byte granularity now** (done in the prototype): allocations and init
   marks are byte ranges; an access needs every byte allocated (and, for a
   load, initialised).  Today's accesses are all 4 bytes (`accessBytes`);

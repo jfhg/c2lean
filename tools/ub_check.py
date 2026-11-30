@@ -13,9 +13,15 @@ an error (`Res.err`) for it:
                   not-detected; e.g. `sdiv` until Phase 1)
 
 The verdicts are compared against examples/ub/manifest.tsv, which
-encodes what the CURRENT semantics is expected to do.  Today every
-entry expects `not-detected` (the machine has no UB detection yet);
-Phases 1-2 flip entries to `detected` as the semantics gains checks.
+encodes what the CURRENT semantics is expected to do.  Two optional
+columns select the semantics a row runs under (`Flat32`, the default, or
+`Safe32`) and, for Safe32, the caller's declared regions as a Lean term
+over the argument list `as`, e.g.
+`fun as => [(as.getD 0 0, 4 * as.getD 1 0)]` (default: none), and an
+optional precondition `fun as => <Bool>` (default: always) — samples
+failing it are skipped, as a spec's `requires` would exclude them (e.g.
+`valid`'s bound: a region must lie below `FRAME0`).  Globals are always
+regions (`projectGR`).
 
     python3 tools/ub_check.py [--samples N] [--keep]
 
@@ -62,12 +68,12 @@ def fuzzArgs (g : StdGen) (arity : Nat) : List Nat × StdGen :=
       go g (i+1) (a :: acc)
   go g 0 []
 
-def trials : List (String × Nat × Nat) := [TRIALS]
+def trials : List (String × Nat × Nat × Bool × (List Nat → Ranges) × (List Nat → Bool)) := [TRIALS]
 
 def main : IO Unit := do
   let mut g := mkStdGen 20261129
   let mut errs := 0
-  for (fn, arity, fuel) in trials do
+  for (fn, arity, fuel, safe, regs, pre) in trials do
     let mut nok := 0
     let mut nstuck := 0
     let mut nerr := 0
@@ -75,7 +81,10 @@ def main : IO Unit := do
       let (m, g₁) := fillMem g
       let (as, g₂) := fuzzArgs g₁ arity
       g := g₂
-      match runModule projectM fn as fuel m with
+      if !pre as then continue
+      let r := if safe then runModuleSafe projectM fn as (regs as ++ projectGR) fuel m
+               else runModule projectM fn as fuel m
+      match r with
       | Res.err msg =>
         nerr := nerr + 1
         if nerr ≤ 3 then
@@ -93,12 +102,22 @@ def read_manifest():
         for ln in f:
             if ln.startswith("#") or not ln.strip():
                 continue
-            fn_, fn, arity, fuel, expect = ln.rstrip("\n").split("\t")
-            rows.append((fn_, fn, int(arity), int(fuel), expect))
+            cols = ln.rstrip("\n").split("\t")
+            if len(cols) not in (5, 6, 7, 8):
+                sys.exit(f"manifest: expected 5-8 columns: {ln.strip()}")
+            fn_, fn, arity, fuel, expect = cols[:5]
+            sem = cols[5] if len(cols) > 5 else "Flat32"
+            if sem not in ("Flat32", "Safe32"):
+                sys.exit(f"manifest: unknown semantics `{sem}`")
+            regs = cols[6] if len(cols) > 6 else "fun _ => []"
+            if sem == "Flat32" and len(cols) > 6:
+                sys.exit(f"manifest: regions given for a Flat32 row: {ln.strip()}")
+            pre = cols[7] if len(cols) > 7 else "fun _ => true"
+            rows.append((fn_, fn, int(arity), int(fuel), expect, sem, regs, pre))
     return rows
 
 def run_entry(tmp, row, samples):
-    cfile, fn, arity, fuel, expect = row
+    cfile, fn, arity, fuel, expect, sem, regs, pre = row
     src = os.path.join(UBDIR, cfile)
     out = os.path.join(tmp, cfile[:-2] + "Programs.lean")
     gen = subprocess.run([sys.executable, os.path.join(ROOT, "c2lean.py"),
@@ -106,7 +125,8 @@ def run_entry(tmp, row, samples):
                          cwd=ROOT, capture_output=True, text=True)
     if gen.returncode != 0:
         return "refused", gen.stderr.strip().splitlines()[-1:] or []
-    trials = f'("{fn}", {arity}, {fuel})'
+    safe = "true" if sem == "Safe32" else "false"
+    trials = f'("{fn}", {arity}, {fuel}, {safe}, ({regs}), ({pre}))'
     body = RUNNER.replace("[TRIALS]", "[" + trials + "]").replace(
         "[SAMPLES]", str(samples))
     run = os.path.join(tmp, cfile[:-2] + "Run.lean")
@@ -136,14 +156,14 @@ def main():
         os.makedirs(tmp, exist_ok=True)
     bad = 0
     for row in rows:
-        cfile, fn, *_ , expect = row
+        cfile, fn, _, _, expect, sem, _, _ = row
         verdict, notes = ("error", ["missing " + cfile]) \
             if not os.path.exists(os.path.join(UBDIR, cfile)) \
             else run_entry(tmp, row, a.samples)
         ok = (verdict == expect or
               (verdict == "refused" and expect == "not-detected"))
         bad += 0 if ok else 1
-        print(f"UBCHECK {cfile}: {verdict} (expected {expect})"
+        print(f"UBCHECK {cfile} [{sem}]: {verdict} (expected {expect})"
               + ("" if ok else "  <-- MISMATCH"))
         for n in notes:
             print("   ", n)

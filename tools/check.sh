@@ -14,8 +14,37 @@
 #
 # Everything here must pass before a phase is "done" (see the plan).
 set -e
+set -o pipefail
 cd "$(dirname "$0")/.."
-echo "== make =="                && (cd examples && make)
+# Per-module build-time budget (seconds).  Tactic cost can grow
+# geometrically with no error until a timeout (Phase 1: one `jump` step
+# took 543 s), so a slow module FAILS the gate.  Only modules rebuilt in
+# this run are timed (lake prints `Built <mod> (<t>)` for those) — which
+# covers the regression case, since an edited proof is rebuilt.  Lake
+# decides by content HASH, not mtime (`touch` rebuilds nothing), so to
+# time every proof run with PROOF_TIME_ALL=1: it deletes the proof build
+# artifacts first.
+BUDGET=${PROOF_TIME_BUDGET:-180}
+if [ "${PROOF_TIME_ALL:-0}" = 1 ]; then
+  rm -rf .lake/build/lib/lean/Proofs .lake/build/lib/lean/Proofs.*
+fi
+LOG=$(mktemp)
+trap 'rm -f "$LOG"' EXIT
+echo "== make =="                && (cd examples && make) | tee "$LOG"
+echo "== proof-time budget (${BUDGET}s) =="
+python3 - "$LOG" "$BUDGET" <<'PY' || { echo "check: proof-time budget exceeded"; exit 1; }
+import re, sys
+log, budget = sys.argv[1], float(sys.argv[2])
+bad = False
+for ln in open(log, errors="replace"):
+    m = re.search(r"Built ([A-Za-z0-9_.]+) \(([0-9.]+)(ms|s|m)\)", ln)
+    if m:
+        sec = float(m.group(2)) * {"ms": 0.001, "s": 1, "m": 60}[m.group(3)]
+        if sec > budget:
+            print(f"  OVER BUDGET: {m.group(1)} {sec:.1f}s")
+            bad = True
+sys.exit(1 if bad else 0)
+PY
 echo "== make calibrate =="      && (cd examples && make calibrate)
 echo "== leanchecker =="         && lake env leanchecker --fresh Proofs
 echo "== fuzz =="                && python3 tools/fuzz.py

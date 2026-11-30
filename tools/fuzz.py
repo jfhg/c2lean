@@ -27,6 +27,13 @@ def main():
     a = ap.parse_args()
     if not os.path.exists(os.path.join(ROOT, RUNNER)):
         sys.exit(f"fuzz: {RUNNER} missing — run `make` in examples/ first")
+    # The runner imports the BUILT program module: rebuild it first, or a
+    # `make gen` after a spec edit would fuzz the previous (stale) spec.
+    b = subprocess.run(["lake", "build", "Generated"], cwd=ROOT,
+                       capture_output=True, text=True)
+    if b.returncode != 0:
+        print(b.stdout + b.stderr, file=sys.stderr)
+        sys.exit("fuzz: building the generated program failed")
     env = dict(os.environ, FUZZ_SEED=a.seed, FUZZ_SAMPLES=a.samples,
                FUZZ_FUEL=a.fuel)
     r = subprocess.run(["lake", "env", "lean", "--run", RUNNER],

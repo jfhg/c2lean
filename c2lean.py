@@ -125,6 +125,7 @@ def check_vocab(mod):
 # files (like a linker laying out .data).  Region: >= 1048576, safely
 # above caller arrays (< 1024) and alloca frames (>= 1024).
 GLOBALS = {}          # name -> address
+GSIZES = {}           # name -> size in bytes (Safe32: globals are live regions)
 GVALUES = []          # (addr, value) for projectG
 GLOBAL_BASE = 1048576
 
@@ -161,6 +162,7 @@ def globals_prepass(path, text):
             sys.exit(f"{path}: unsupported global initializer for @{name}: {init}")
         addr = GLOBAL_BASE + 4 * len(GVALUES)
         GLOBALS[name] = addr
+        GSIZES[name] = 4 * len(vals)
         GVALUES.extend((addr + 4 * i, v % 2**32) for i, v in enumerate(vals))
 
 def global_ref(tok):
@@ -409,7 +411,7 @@ def convert_function(f):
 # Spec text is spliced VERBATIM into Lean skeletons — no translation to trust.
 # ---------------------------------------------------------------------------
 
-RE_SPEC = re.compile(r"//@\s*(requires|ensures|modifies|using)\s+(.*?)\s*;?\s*$")
+RE_SPEC = re.compile(r"//@\s*(requires|ensures|modifies|using|semantics)\s+(.*?)\s*;?\s*$")
 RE_FUNC = re.compile(r"^([A-Za-z_]\w*\s+)+\*?\s*(\w+)\s*\(([^)]*)\)\s*\{")
 # `__attribute__((...))` between the return type and the name breaks the
 # one-line signature pattern; strip it before matching.
@@ -462,6 +464,15 @@ def parse_c(path):
                 if mod not in usings:
                     usings.append(mod)
                 continue
+            if key == "semantics":
+                sem = val.rstrip(";").strip()
+                if sem not in SEMANTICS:
+                    sys.exit(f"{path}: unknown semantics `{sem}` "
+                             f"(known: {', '.join(SEMANTICS)})")
+                if "semantics" in pending:
+                    sys.exit(f"{path}: two `semantics` clauses for one function")
+                pending["semantics"] = sem
+                continue
             # `Prop ` marker: this clause is Prop-valued (no Bool cast).
             isprop = val.startswith("Prop ")
             if isprop:
@@ -479,6 +490,8 @@ def parse_c(path):
             # Joining with a bare space once produced `SumAt old c_a c_n < 5`
             # -- which type-checks and means something else entirely.
             sp = {}
+            if "semantics" in pending:
+                sp["semantics"] = pending.pop("semantics")
             for k, clauses in pending.items():
                 flags = {p for p, _ in clauses}
                 if len(flags) > 1:
@@ -508,6 +521,74 @@ def parse_c(path):
                  f"definition (unsupported signature?): {pending}")
     return specs, usings
 
+# Semantics selector (`//@ semantics <name>;`, per function).  The choice
+# binds the interpreter the statement quantifies over:
+#   Flat32 -- `runModule` (functional correctness, integer UB refused);
+#   Safe32 -- `runModuleSafe` (Flat32 + memory-safety monitor; see
+#             C2Lean/Semantics/Safe32.lean).  A Safe32 spec implies its
+#             Flat32 counterpart (`runSafe_val`), emitted as <fn>_flat_type.
+SEMANTICS = ("Flat32", "Safe32")
+
+def split_top(text, sep):
+    """Split `text` at top-level (paren-depth 0) occurrences of `sep`."""
+    parts, depth, cur, i = [], 0, "", 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if depth == 0 and text.startswith(sep, i):
+            parts.append(cur); cur = ""; i += len(sep); continue
+        cur += ch; i += 1
+    parts.append(cur)
+    return [p.strip() for p in parts]
+
+def strip_outer_parens(t):
+    t = t.strip()
+    while t.startswith("(") and t.endswith(")"):
+        depth = 0
+        for i, ch in enumerate(t):
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0 and i < len(t) - 1:
+                return t           # the opening paren closes early
+        t = t[1:-1].strip()
+    return t
+
+def parse_atom(t):
+    """One argument of `valid`: an identifier/number or a balanced (...)."""
+    t = t.lstrip()
+    if t.startswith("("):
+        depth = 0
+        for i, ch in enumerate(t):
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0:
+                return t[:i + 1], t[i + 1:]
+        return None, t
+    m = re.match(r"[\w.]+", t)
+    return (m.group(0), t[m.end():]) if m else (None, t)
+
+def valid_regions(fname, req):
+    """`valid A L` conjuncts of a Safe32 precondition -> [(A, L)].  Fail
+    closed: `valid` anywhere but as a whole top-level `&&` conjunct would
+    let the region list claim more than the precondition guarantees."""
+    regions = []
+    for conj in split_top(strip_outer_parens(req), "&&"):
+        conj = strip_outer_parens(conj)
+        if not re.match(r"valid\b", conj):
+            if re.search(r"\bvalid\b", conj):
+                sys.exit(f"{fname}: `valid` must be a whole top-level `&&` "
+                         f"conjunct of `requires` (found inside: {conj})")
+            continue
+        a, rest = parse_atom(conj[len("valid"):])
+        n, rest = parse_atom(rest) if a else (None, rest)
+        if not a or not n or rest.strip():
+            sys.exit(f"{fname}: cannot parse `{conj}` (expected `valid <addr> <bytes>`)")
+        regions.append((a, n))
+    return regions
+
 def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
     import os
     names = []
@@ -534,6 +615,19 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
         def scope(text):
             return re.sub(r"c:(\w+)", r"c_\1", text)
         req, ens = scope(req), scope(ens)
+        sem = sp.get("semantics", "Flat32")
+        if re.search(r"\bvalid\b", ens):
+            sys.exit(f"{fname}: `valid` belongs in `requires`, not `ensures`")
+        if sem == "Safe32":
+            if sp.get("requires_prop") and re.search(r"\bvalid\b", req):
+                sys.exit(f"{fname}: `valid` is only supported in Bool-valued "
+                         f"`requires` clauses")
+            regs = valid_regions(fname, req)
+            rtxt = "[" + ", ".join(f"({a}, {n})" for a, n in regs) + "] ++ projectGR"
+        elif re.search(r"\bvalid\b", req):
+            sys.exit(f"{fname}: `valid` declares memory regions, which only "
+                     f"`//@ semantics Safe32;` checks; under Flat32 it would "
+                     f"look like a safety guarantee it does not give")
         # bare C param names are now illegal (they were the ambiguity);
         # spec-vocabulary words stay bare-meaning-vocabulary even when a
         # C parameter shares the name (the parameter is `c:<name>`).
@@ -556,6 +650,7 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
         out.append(f"  spec for `{fname}` in {os.path.basename(cpath)}:")
         out.append(f"    requires  {req}")
         out.append(f"    ensures   {ens}")
+        out.append(f"    semantics {sem}")
         if modif:
             out.append(f"    modifies  {modif}   (frame condition: TODO in conclusion)")
         out.append("-/")
@@ -565,28 +660,39 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
         # `theorem {fname}_cspec : {fname}_cspec_type := ...`, so the
         # kernel itself guarantees the proof matches the generated
         # statement (drift is impossible, not merely detected).
-        out.append(f"def {fname}_cspec_type : Prop :=")
-        out.append(f"  \u2200 {binders},")
-        pre_binds = ("let old : WordAt := fun p => Mem.get m\u2080 p;"
-                     if re.search(r"\bold\b", req) else "")
-        if sp.get("requires_prop"):
-            # NOTE: double parens — a single-paren `( ... )` right after the
-            # ∀'s binder list parses as another binder group, not a term.
-            out.append(f"    (({pre_binds} {req} : Prop)) \u2192")
-        else:
-            out.append(f"    (({pre_binds} {req} : Bool) : Prop) \u2192")
-        out.append("    \u2203 (fuel result : Nat) (m : Mem),")
-        out.append(f"      runModule projectM \"{fname}\" [{args}] fuel m\u2080"
-                   f" = Res.val result m")
-        cur_b = ("let cur : WordAt := fun p => Mem.get m p;\n          "
-                 if re.search(r"\bcur\b", ens) else "")
-        old_b = ("let old : WordAt := fun p => Mem.get m\u2080 p;\n          "
-                 if re.search(r"\bold\b", ens) else "")
-        if sp.get("ensures_prop"):
-            out.append(f"      \u2227 ({cur_b}{old_b}({ens} : Prop))")
-        else:
-            out.append(f"      \u2227 (({cur_b}{old_b}({ens} : Bool)) : Prop)")
-        out.append("")
+        def runner(safe):
+            if safe:
+                return (f"runModuleSafe projectM \"{fname}\" [{args}] ({rtxt})"
+                        f" fuel m\u2080")
+            return f"runModule projectM \"{fname}\" [{args}] fuel m\u2080"
+        stmts = [("cspec", sem == "Safe32")]
+        if sem == "Safe32":
+            stmts.append(("flat", False))
+        for suffix, safe in stmts:
+          if suffix == "flat":
+            out.append(f"/-- Flat32 counterpart of `{fname}_cspec_type` (implied "
+                       f"by it via `runSafe_val`; not audited). -/")
+          out.append(f"def {fname}_{suffix}_type : Prop :=")
+          out.append(f"  \u2200 {binders},")
+          pre_binds = ("let old : WordAt := fun p => Mem.get m\u2080 p;"
+                       if re.search(r"\bold\b", req) else "")
+          if sp.get("requires_prop"):
+              # NOTE: double parens — a single-paren `( ... )` right after the
+              # ∀'s binder list parses as another binder group, not a term.
+              out.append(f"    (({pre_binds} {req} : Prop)) \u2192")
+          else:
+              out.append(f"    (({pre_binds} {req} : Bool) : Prop) \u2192")
+          out.append("    \u2203 (fuel result : Nat) (m : Mem),")
+          out.append(f"      {runner(safe)} = Res.val result m")
+          cur_b = ("let cur : WordAt := fun p => Mem.get m p;\n          "
+                   if re.search(r"\bcur\b", ens) else "")
+          old_b = ("let old : WordAt := fun p => Mem.get m\u2080 p;\n          "
+                   if re.search(r"\bold\b", ens) else "")
+          if sp.get("ensures_prop"):
+              out.append(f"      \u2227 ({cur_b}{old_b}({ens} : Prop))")
+          else:
+              out.append(f"      \u2227 (({cur_b}{old_b}({ens} : Bool)) : Prop)")
+          out.append("")
         # Executable twin of the spec (counterexample search): same spec
         # text, evaluated on concrete inputs by the fuzz runner.
         # Prop-valued clauses cannot be evaluated -> no checker, and the
@@ -600,7 +706,7 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
             out.append(f"def {fname}_ccheck {cbinders} (fuel : Nat) : CVerdict :=")
             out.append("  let old : WordAt := fun p => Mem.get m\u2080 p")
             out.append(f"  if {preb} then")
-            out.append(f"    match runModule projectM \"{fname}\" [{args}] fuel m\u2080 with")
+            out.append(f"    match {runner(sem == 'Safe32')} with")
             out.append("    | Res.val result m =>")
             out.append("        let cur : WordAt := fun p => Mem.get m p")
             out.append(f"        if {ensb} then CVerdict.ok else CVerdict.violated")
@@ -869,6 +975,11 @@ def main():
             sys.exit(f"call to undefined function `{callee}` (external calls "
                      f"are not supported): {txt}")
 
+    # Safe32: every global is an allocated, initialised region of every run.
+    gr = ", ".join(f"({GLOBALS[n]}, {GSIZES[n]})" for n in sorted(GLOBALS))
+    prog.append("/-- Global variables as Safe32 regions (allocated + initialised). -/")
+    prog.append(f"def projectGR : Ranges := [{gr}]")
+    prog.append("")
     if GLOBALS:
         prog.append("/-- Global variable addresses (linker layout). -/")
         for name, addr in sorted(GLOBALS.items()):
@@ -884,7 +995,7 @@ def main():
         prog.append("")
     progtxt = ("-- GENERATED by c2lean.py from " + ", ".join(paths)
                + " -- do not edit\n"
-               + ("import C2Lean.Semantics.Flat32\nimport C2Lean.SpecLib\n"
+               + ("import C2Lean.Semantics.Flat32\nimport C2Lean.Semantics.Safe32\nimport C2Lean.SpecLib\n"
                   + "".join(f"import {u}\n" for u in usings)
                   + "set_option autoImplicit false\n\n")
                + "namespace C2Lean\nopen Ll Spec\n\n"

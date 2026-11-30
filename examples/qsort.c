@@ -1,6 +1,7 @@
 //@ using Specs.Qsort;
 
-//@ requires c:a < 2147483648 && c:b < 2147483648;
+//@ semantics Safe32;
+//@ requires valid c:a 4 && valid c:b 4;
 //@ ensures  cur (c:a) == old (c:b) && cur (c:b) == old (c:a);
 void swap(int* a, int* b) {
     int temp = *a;

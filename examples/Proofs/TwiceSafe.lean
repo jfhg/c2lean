@@ -1,28 +1,29 @@
-import C2Lean.Semantics.Safe32
+import Proofs.SReach
 import Proofs.Twice
 
 /-!
-  Phase 2 prototype: `twice` under Safe32, by DECOMPOSITION.
-
-  `twice_saferun` is the memory-safety obligation (the monitor never fires
-  along the Flat32 run, for any fuel); `twice_safe` combines it with the
-  unchanged Flat32 proof `twice_cspec` via `runSafe_of_flat`.  Not a
-  generated spec yet (the generator has no `//@ semantics` selector) —
-  this file pins the Safe32 API so the gate catches regressions in it.
+  `twice` under Safe32 (the generated `twice_cspec_type`), proved two ways:
+  * `twice_cspec` — a SINGLE WALK with `SReach` + `srun`: the style new
+    Safe32 proofs use (see `Proofs/SReach.lean`, `Proofs/SumSafe.lean`);
+  * `twice_cspec_decomp` — by DECOMPOSITION: the unchanged Flat32 proof
+    `twice_flat` plus a separate safety obligation `twice_saferun`, joined
+    by `runSafe_of_flat`.  Kept as a regression test of that route.
 -/
+
 namespace C2Lean
 open Ll
 
-/-- The memory-safety obligation for `twice`, for ANY fuel. -/
-theorem twice_saferun (x : Nat) (m₀ : Mem) (hx : x < 1073741824) :
+/-- The memory-safety obligation for `twice`, for ANY fuel and ANY
+    starting monitor (the callee's slot is its own). -/
+theorem twice_saferun (x : Nat) (m₀ : Mem) (mo : Mon) (hx : x < 1073741824) :
     ∀ f, SafeRun projectM f ⟨"twice", "0", none,
       [Instr.alloca "2" 4, Instr.store (Operand.reg "0") (Operand.reg "2"),
        Instr.load "3" (Operand.reg "2"), Instr.load "4" (Operand.reg "2"),
        Instr.bin BinOp.add true false "5" (Operand.reg "3") (Operand.reg "4")],
-      Term.ret (Operand.reg "5"), [("0", x)], m₀.atStart, Cont.top⟩ ⟨[], []⟩ := by
+      Term.ret (Operand.reg "5"), [("0", x)], m₀.atStart, Cont.top⟩ mo := by
   have hu := twice_binUB x hx
-  have cov : Ranges.covers [(FRAME0, 4)] FRAME0 4 = true :=
-    Ranges.covers_of_mem (List.mem_singleton_self _) (Nat.le_refl _) (Nat.le_refl _)
+  have cov : ∀ L : Ranges, Ranges.covers ((FRAME0, 4) :: L) FRAME0 4 = true :=
+    fun _ => Ranges.covers_head (Nat.le_refl _) (Nat.le_refl _)
   intro f
   rcases f with _ | _ | _ | _ | _ | _ | f
   all_goals first | exact SafeRun.zero | skip
@@ -51,11 +52,31 @@ theorem twice_saferun (x : Nat) (m₀ : Mem) (hx : x < 1073741824) :
     first | exact SafeRun.zero | skip
   all_goals exact SafeRun.fin Mon.check_term stepOne_ret_top
 
-/-- `twice` under Safe32: existing Flat32 proof + the obligation above. -/
-theorem twice_safe (x : Nat) (m₀ : Mem) (hx : x < 1073741824) :
-    ∃ fuel r m, runModuleSafe projectM "twice" [x] [] fuel m₀ = Res.val r m ∧ r = 2 * x := by
-  obtain ⟨fuel, r, m, hrun, hpost⟩ := twice_cspec x m₀ (by simpa using hx)
-  refine ⟨fuel, r, m, ?_, by simpa using hpost⟩
-  exact runSafe_of_flat hrun (twice_saferun x m₀ hx fuel)
+/-- By decomposition: Flat32 proof + safety obligation. -/
+theorem twice_cspec_decomp : twice_cspec_type := by
+  intro x m₀ hpre
+  have hx : x < 1073741824 := by simpa using hpre
+  obtain ⟨fuel, r, m, hrun, hpost⟩ := twice_flat x m₀ hpre
+  exact ⟨fuel, r, m, runSafe_of_flat hrun (twice_saferun x m₀ _ hx fuel), hpost⟩
+
+/-- The audited proof: a single walk. -/
+theorem twice_cspec : twice_cspec_type := by
+  intro x m₀ hpre
+  have hx : x < 1073741824 := by simpa using hpre
+  have hu := twice_binUB x hx
+  have hR : SReach projectM ⟨"twice", "0", none,
+      [Instr.alloca "2" 4, Instr.store (Operand.reg "0") (Operand.reg "2"),
+       Instr.load "3" (Operand.reg "2"), Instr.load "4" (Operand.reg "2"),
+       Instr.bin BinOp.add true false "5" (Operand.reg "3") (Operand.reg "4")],
+      Term.ret (Operand.reg "5"), [("0", x)], m₀.atStart, Cont.top⟩ ⟨[] ++ projectGR, [] ++ projectGR⟩
+      (SFin projectM (x + x)) := by
+    srun [hu, Mem.get_set_same]
+    exact SReach.ret_top (by
+      simp only [evOperand, Env.get_set', Env.get_cons, String.reduceEq, ite_true, ite_false, evBin,
+        Mem.get_set_same, Mem.next_atStart, roundup4_4]
+      simp only [Env.get, String.reduceBEq, reduceIte]
+      exact w32_add x x (by omega))
+  obtain ⟨n, m, h⟩ := hR.toRun
+  exact ⟨n, x + x, m, h, by simp; omega⟩
 
 end C2Lean
