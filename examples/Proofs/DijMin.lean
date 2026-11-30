@@ -1,6 +1,7 @@
 import Proofs.DijInfra
 namespace DijP
 open Ll C2Lean
+set_option maxHeartbeats 4000000
 
 /-! `minDistance(dist, sptSet, V)` for a runtime vertex count `V`. -/
 

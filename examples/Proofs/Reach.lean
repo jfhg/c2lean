@@ -371,6 +371,42 @@ macro_rules
     let all := ps.getElems ++ fs
     `(tactic| ((try nrmF [$ps,*] [$fs,*]); repeat ((apply Reach.step_i rfl; · stepOneX [$all,*]); try nrmF [$ps,*] [$fs,*])))
 
+/-! ### `qstep` / `runQ` / `stpQ` — the qsort-calibrated shallow stepper
+
+The frozen `runI`/`run`/`stp` step slots are plain `rfl`, which no longer
+reduces through a flagged binop.  These variants keep the frozen `nrm`
+normalization but route each step through `stepOneX` with the qsort corpus
+lemmas available to the shallow `binUB` discharge. -/
+syntax "qstep" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| qstep $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| stepOneX [swapF, partitionF, quickSortF, sortF, List.lookup, roundup4_4,
+        Nat.add_assoc, Nat.reduceAdd, Mem.get_withNext, Mem.set_next,
+        Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart,
+        List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_add, w32_sub,
+        w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero,
+        gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false,
+        Int.reduceLT, Nat.reduceLT, Nat.reduceBEq, decide_eq_true_eq, $xs,*])
+
+syntax "runQ" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| runQ $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| ((try nrm [$xs,*]); repeat ((apply Reach.step_i rfl; · qstep [$xs,*]); try nrm [$xs,*])))
+
+syntax "runQb" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| runQb $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · qstep [$xs,*])); try nrm [$xs,*])))
+
+syntax "stpQ" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| stpQ $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| (apply Reach.step'; · qstep [$xs,*]))
+
 /-! ## Corpus-parameterized stepping (the template)
 
 `nrm`/`runI`/`brn`/`brt`/`run` hardcode the qsort corpus (its function unfolds

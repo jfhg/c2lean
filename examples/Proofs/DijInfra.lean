@@ -137,11 +137,25 @@ macro_rules
     let xs := xs.map (·.getElems) |>.getD #[]
     `(tactic| (apply Reach.br_t; (focus (dnrm [$xs,*]; done)); (focus rfl)))
 
+syntax "dstep" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+/-- `stepOneX` with the dijkstra corpus lemmas (the `dnrm` set) available to
+    the flagged-binop discharge, so `binUB_add_ok`'s omega sees reduced
+    address arithmetic instead of stuck `M.get`/`Env.get` chains. -/
+macro_rules
+  | `(tactic| dstep $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| stepOneX [minDistanceF, dijkstraF, List.lookup, roundup4_4,
+        Nat.add_assoc, Nat.reduceAdd, Mem.get_withNext, Mem.set_next,
+        List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_add',
+        w32_mul, w32_sub, w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le,
+        Nat.add_zero, gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff,
+        not_false_eq_true, nat_eq_false, beq_iff_eq, $xs,*])
+
 syntax "drunI" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| drunI $[[$xs,*]]?) => do
     let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try dnrm [$xs,*]); repeat ((apply Reach.step_i rfl; · rfl); try dnrm [$xs,*])))
+    `(tactic| ((try dnrm [$xs,*]); repeat ((apply Reach.step_i rfl; · dstep [$xs,*]); try dnrm [$xs,*])))
 
 syntax "dbrn" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
@@ -153,8 +167,8 @@ syntax "drun" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| drun $[[$xs,*]]?) => do
     let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try dnrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (dnrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (dnrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · rfl)); try dnrm [$xs,*])))
+    `(tactic| ((try dnrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (dnrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (dnrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · dstep [$xs,*])); try dnrm [$xs,*])))
 
-macro "dstp" : tactic => `(tactic| (apply Reach.step'; · rfl))
+macro "dstp" : tactic => `(tactic| (apply Reach.step'; · dstep []))
 
 end DijP

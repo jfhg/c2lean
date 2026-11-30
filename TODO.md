@@ -30,9 +30,18 @@ unfolds) was generalized to `stepOneX`/`runX` in `Reach.lean` and fixed
 `stepOneX` (with a `hubF` fallback for `m₀.get`-shaped operands), which
 keeps `Twice`/`Globals` green.  What still fails: the straight-line
 ~45-step `Addtwice` chain (kernel stack overflow is the CHAIN, not the
-bin side conditions) and the qsort/dijkstra loop proofs, which still use
-the frozen pre-Phase-1 macros (`runI`/`brn`) — migrating them to the
-`runX` pattern is the next work item.
+bin side conditions) and the qsort/dijkstra loop proofs.  Qsort/DijMin
+were routed through the shallow stepper (`runQ`/`runQb`/`stpQ`/`dstep`
+macros added; `binUB_sub_ok` for the `j-1`/`hi-1` flagged subs) but still
+fail at the same four Qsort sites (partition-loop `runQb` at the flagged
+sub steps, one `refine ih` whnf, the sort-entry `runQ`) and DijMin's
+`md_loop` (whnf timeout — the flagged `v+1` operand won't reduce to a
+form omega can close; needs per-site goal inspection).  Notes for the
+next attempt: (a) `stepOneX`'s quotation must not contain nested `·`
+bullets beyond the existing depth — a deeper bullet silently changes the
+macro and reintroduces the stack wall (use `<;>` combinators, not
+bullets); (b) `binUB_sub_ok` is not yet wired into `stepOneX` for that
+reason — wire it as `(apply binUB_sub_ok <;> simp only [...] <;> omega)`.
 
 Root cause for the pending set: `runR` chains of ~45+ machine steps make
 the kernel's defeq checks recurse deep enough to overflow lean's native

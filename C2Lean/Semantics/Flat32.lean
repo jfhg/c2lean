@@ -382,6 +382,14 @@ theorem binUB_add_ok {nsw nuw : Bool} {a b : Nat} (h : a + b < 2147483648) :
   simp only [binUB, sovf32, sgn_id a (by omega), sgn_id b (by omega)]
   cases nsw <;> cases nuw <;> simp <;> omega
 
+/-- Phase 1 side condition for a flagged `sub`: no UB when the exact difference
+    is a native `Nat` (`b ≤ a`) and `a < 2^31` (no signed overflow, no `nuw`
+    wrap). -/
+theorem binUB_sub_ok {nsw nuw : Bool} {a b : Nat} (ha : a < 2147483648) (hb : b ≤ a) :
+    binUB .sub nsw nuw a b = false := by
+  simp only [binUB, sovf32, sgn_id a (by omega), sgn_id b (by omega)]
+  cases nsw <;> cases nuw <;> simp <;> omega
+
 /-- `icmp` yields 0/1. -/
 def evRel : Rel → Nat → Nat → Nat
   | Rel.ult, a, b => if a < b then 1 else 0

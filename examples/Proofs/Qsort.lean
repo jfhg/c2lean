@@ -1,6 +1,8 @@
 import C2Lean.Programs
 import Proofs.Reach
 import Specs.Qsort
+set_option maxRecDepth 100000
+set_option maxHeartbeats 4000000
 /-!
 # `sort_cspec` for qsort.c — refutation and corrected proof
 
@@ -150,21 +152,21 @@ theorem swap_spec (x y : Nat) (m : Mem) (k : Cont) (hx : x < m.next) (hy : y < m
   refine ⟨?e, ?mm, ?r, ?n, ?p⟩
   case r =>
       norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
-      stp; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
+      stpQ; norm
       apply Reach.done; rfl
   case n => rfl
   case p =>
@@ -203,13 +205,13 @@ theorem inner1 {N a lo hi pv j : Nat} {k : Cont} {D : Config → Prop}
     obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE
     obtain ⟨s4, s5, s6, s7, s8, s9, sN⟩ := hS
     have hbi := hb i hli hih
-    run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
+    runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
     by_cases hc : M.get (4 * i + a) ≤ pv
-    · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-      stp
+    · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+      stpQ
       by_cases hc2 : i ≤ hi - 1
-      · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
-        stp
+      · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
+        stpQ
         refine ih (hi - (i + 1)) (by omega) (i + 1) _ _ _ rfl ?_ ?_ (by omega) (by omega) ?_ ?_
         · simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
         · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9] <;> omega
@@ -223,11 +225,11 @@ theorem inner1 {N a lo hi pv j : Nat} {k : Cont} {D : Config → Prop}
             · have := hle t (by omega) ht2
               revert this; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; exact id
           · intro hlt; have := hex hlt; revert this; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; exact id
-      · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
+      · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
         refine hk i _ M ?_ ⟨s4, s5, s6, s7, s8, s9, sN⟩ rfl (fun _ _ => rfl) (Nat.le_refl _) hih
           (fun t h1 h2 => by omega) (fun h => by omega)
         simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
-    · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+    · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
       refine hk i _ M ?_ ⟨s4, s5, s6, s7, s8, s9, sN⟩ rfl (fun _ _ => rfl) (Nat.le_refl _) hih
         (fun t h1 h2 => by omega) (fun _ => by omega)
       simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
@@ -248,13 +250,13 @@ theorem inner2 {N a lo hi pv i : Nat} {k : Cont} {D : Config → Prop}
     obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE
     obtain ⟨s4, s5, s6, s7, s8, s9, sN⟩ := hS
     have hbj := hb j hlj hjh
-    run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
+    runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
     by_cases hc : pv < M.get (4 * j + a)
-    · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-      stp
+    · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+      stpQ
       by_cases hc2 : lo + 1 ≤ j
-      · run [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
-        stp
+      · runQb [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
+        stpQ
         refine ih (j - 1 - lo) (by omega) (j - 1) _ _ _ rfl ?_ ?_ (by omega) (by omega) ?_ ?_
         · simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
         · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9] <;> omega
@@ -268,14 +270,14 @@ theorem inner2 {N a lo hi pv i : Nat} {k : Cont} {D : Config → Prop}
             · have := hgt t ht1 (by omega)
               revert this; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; exact id
           · intro hlt; have := hex hlt; revert this; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; exact id
-      · runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
+      · runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
         brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc, hc2]
         refine hk j _ M ?_ ⟨s4, s5, s6, s7, s8, s9, sN⟩ rfl (fun _ _ => rfl) hlj (Nat.le_refl _)
           (fun t h1 h2 => by omega) (fun h => by omega)
         simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
-    · runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+    · runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
       brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-      runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+      runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
       brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
       refine hk j _ M ?_ ⟨s4, s5, s6, s7, s8, s9, sN⟩ rfl (fun _ _ => rfl) hlj (Nat.le_refl _)
         (fun t h1 h2 => by omega) (fun _ => by omega)
@@ -358,7 +360,7 @@ theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
     Reach projectM (blkCfg "partition" partitionF "73" (some "17") E M k) D := by
   obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE
   obtain ⟨s4, s5, s6, s7, s8, s9, sN⟩ := hS
-  runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
+  runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
   apply swap_call
   · nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; omega
   · nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; omega
@@ -367,7 +369,7 @@ theorem at73 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
       else if p = 4 * lo + a then M.get (4 * j + a) else M.get p := by
     intro p hp; rw [hm3 p hp]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
   have h20 : M3.get (N + 20) = j := by rw [hm3' _ (by omega)]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
-  runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, h20]
+  runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, h20]
   exact hk _ M3 (by nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, h20]) hn3 hm3'
 
 /-- Block 59: `if (i < j) swap(&a[i], &a[j]);` then back to the loop head. -/
@@ -383,10 +385,10 @@ theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
     Reach projectM (blkCfg "partition" partitionF "59" (some "54") E M k) D := by
   obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE
   obtain ⟨s4, s5, s6, s7, s8, s9, sN⟩ := hS
-  runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
+  runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
   by_cases hc : i < j
   · brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-    runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
+    runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
     apply swap_call
     · nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; omega
     · nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]; omega
@@ -396,8 +398,8 @@ theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
       intro p hp; rw [hm3 p hp]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
     have hsl : ∀ q, N ≤ q → q < N + 24 → M3.get q = M.get q := by
       intro q h1 h2; rw [hm3' q (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-    stp
-    stp
+    stpQ
+    stpQ
     refine hsw hc _ M3 ?_ ?_ hn3 hm3'
     · simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
     · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, by omega⟩
@@ -408,7 +410,7 @@ theorem at59 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
       · rw [hsl _ (by omega) (by omega)]; exact s8
       · rw [hsl _ (by omega) (by omega)]; exact s9
   · brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-    stp
+    stpQ
     refine hno hc _ ?_
     simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
 
@@ -431,10 +433,10 @@ theorem at17 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
   have hS0 := hS
   obtain ⟨e4, e5, e6, e7, e8, e9⟩ := hE
   obtain ⟨s4, s5, s6, s7, s8, s9, sN⟩ := hS
-  runI [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
+  runQ [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9]
   by_cases hc : i < j
   · brn [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, hc]
-    stp
+    stpQ
     refine inner1 hlh ha hN hpv (hi - i) i _ M (some "21") rfl ?_ hS0 hli hih hb ?_
     · simp only [PEnv]; nrm [e4, e5, e6, e7, e8, e9, s4, s5, s6, s7, s8, s9, and_self]
     intro i1 E1 M1 hE1 hS1 hn1 hfr1 hii1 hi1h hle1 hex1
@@ -442,7 +444,7 @@ theorem at17 {N a lo hi pv i j : Nat} {k : Cont} {D : Config → Prop} {E : Env}
     have hS1' := hS1
     obtain ⟨u4, u5, u6, u7, u8, u9, uN⟩ := hS1
     nrm [g4, g5, g6, g7, g8, g9, u4, u5, u6, u7, u8, u9]
-    stp
+    stpQ
     refine inner2 hlh ha hN hpv (j - lo) j _ M1 (some "40") rfl ?_ hS1' hlj hjh ?_ ?_
     · simp only [PEnv]; nrm [g4, g5, g6, g7, g8, g9, u4, u5, u6, u7, u8, u9, and_self]
     · intro t h1 h2; rw [hfr1 (4 * t + a) (by omega)]; exact hb t h1 h2
@@ -600,8 +602,8 @@ theorem partition_call {fn lbl : String} {prev : Option String} {d x0 x1 x2 : St
   · rfl
   have hpv := hb lo (Nat.le_refl _) (by omega)
   nrm [h0, h1, h2]
-  run [h0, h1, h2]
-  stp
+  runQb [h0, h1, h2]
+  stpQ
   refine outer hlh ha hN rfl hpv ?_ (hi - lo) lo hi _ _ (some "0") rfl ?_ ?_ ?_
   · intro E' M' p h82 hpost
     apply Reach.step'
@@ -634,7 +636,7 @@ theorem qs_short {fn lbl : String} {prev : Option String} {o0 o1 o2 : Operand}
   · rfl
   simp only [List.map, h0, h1, h2]
   nrm []
-  runI [hc]
+  runQ [hc]
   brn [hc]
   apply Reach.step'
   · rfl
@@ -711,9 +713,9 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
     · rfl
     simp only [List.map, h0, h1, h2, hW']
     nrm []
-    runI [hc]
+    runQ [hc]
     brn [hc]
-    runI [hc]
+    runQ [hc]
     apply partition_call (a := a) (lo := lo) (hi := lo + len - 1)
     · nrm []
     · nrm []
@@ -737,7 +739,7 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
     have f6 : m1.get (m.next + 8) = lo + len - 1 := by
       rw [hfr1 _ (by omega) (fun t _ _ => by omega)]; nrm []
     have hpn' : m.next + 16 ≤ m1.next := by simpa using hpn
-    runI [f4, f5, f6]
+    runQ [f4, f5, f6]
     refine ih (p - lo) (by omega) (p - lo) rfl (a := a) (lo := lo) (hiW := w32 (↑p - ↑(1 : Nat)))
       ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · nrm [f4]
@@ -759,7 +761,7 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
       rw [hfr2 _ (by omega) (fun t _ _ => by omega) (by omega)]; exact f6
     have g7 : m2.get (m.next + 12) = p := by
       rw [hq2fr _ (by simp [Mem.set_next]) (fun t _ _ => by omega)]; nrm []
-    runI [g4, g6, g7]
+    runQ [g4, g6, g7]
     refine ih (lo + len - 1 - p) (by omega) _ rfl (a := a) (lo := p + 1) (hiW := lo + len - 1)
       ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · nrm [g4]
@@ -772,8 +774,8 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
       rw [hfr2 _ (by omega) (fun u _ _ => by omega) (by omega)]; exact hpb t (by omega) (by omega)
     intro m3 hq3
     obtain ⟨hq3n, hq3fr, hq3perm, hq3sort⟩ := hq3
-    stp
-    stp
+    stpQ
+    stpQ
     -- array facts
     have hL : segN m3 a lo (p - lo) = segN m2 a lo (p - lo) :=
       segN_congr _ _ _ _ _ (fun t h1 h2 => hq3fr _ (by omega) (fun u _ _ => by omega))
@@ -897,10 +899,10 @@ theorem sort_cspec : sort_cspec_type := by
     (segN m' c_a 0 c_n).Perm (segN m₀ c_a 0 c_n) ∧ (segN m' c_a 0 c_n).Pairwise (· ≤ ·)
   have hR : Reach projectM (blkCfg "sort" sortF "0" none [("0", c_a), ("1", c_n)] m₀.atStart Cont.top) P := by
     have hn8 : c_n < 2147483648 := by omega
-    runI []
+    runQ []
     by_cases hc : 0 < c_n
     · brn [hc]
-      runI [hc]
+      runQ [hc]
       apply qs_call c_n c_n rfl (a := c_a) (lo := 0) (hiW := w32 (↑c_n - ↑(1 : Nat)))
       · nrm []
       · rfl
@@ -914,7 +916,7 @@ theorem sort_cspec : sort_cspec_type := by
         nrm []; rw [Nat.add_comm]; exact this
       intro m' hq
       obtain ⟨_, _, hperm, hsort⟩ := hq
-      stp
+      stpQ
       apply Reach.done
       refine ⟨m', rfl, ?_, ?_⟩
       · refine hperm.trans ?_
