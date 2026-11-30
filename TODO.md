@@ -130,11 +130,14 @@ region ending mid-word -> refused (byte granularity).
      from the Flat32 text by scripted substitution.  The 1024-byte layout
      bound (`validAt`) is still in the spec alongside `valid`; dropping it
      needs the Flat32-side bounds reworked too (TODO).
-   - **dijkstra** (6 proof modules) and **xtea** remain on Flat32.
-     xtea's loops touch no memory (all accesses in the entry/exit blocks),
-     so its port should be mostly `Reach` -> `SReach` with an unchanged
-     monitor; dijkstra is the -O0 multi-loop case like qsort and should
-     reuse `Mon.Ok`/`Mon.Le` the same way.
+   - ✅ **xtea** (`Proofs/XteaSafe.lean`, `valid c:v 8 && valid c:k 16`):
+     derived from `Proofs/Xtea.lean` by scripted substitution; the
+     register-only loops carry a constant monitor (`SReach.pure`), and the
+     `covers` search finds every entry/exit access with no extra facts.
+     Pitfall: the memory lemmas are applied `with_reducible`, so a folded
+     `blkCfg` goal must be unfolded first (`sxstep` does).
+   - **dijkstra** remains on Flat32: the -O0 multi-loop case like qsort;
+     should reuse `Mon.Ok`/`Mon.Le` the same way.
 6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
    Phase 1 UBSan check), and implement `//@ modifies` (the allocation
    table makes frame conditions easy to state).

@@ -240,10 +240,10 @@ namespace C2Lean
 open Ll Spec Xtea
 
 set_option maxHeartbeats 4000000 in
-theorem xtea_cspec : xtea_cspec_type := by
+theorem xtea_flat : xtea_flat_type := by
   intro c_v c_k m₀ hpre
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hpre
-  obtain ⟨⟨⟨⟨hv, hkb⟩, hdis⟩, hb0⟩, hb1⟩ := hpre
+  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, hv⟩, hkb⟩, hdis⟩, hb0⟩, hb1⟩ := hpre
   -- word addresses never wrap: everything lives below 1024
   have a1 : evBin .add c_v 4 = c_v + 4 := addw _ _ (by omega)
   have a2 : evBin .add c_k 4 = c_k + 4 := addw _ _ (by omega)
