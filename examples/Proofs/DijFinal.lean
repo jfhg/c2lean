@@ -26,7 +26,7 @@ theorem dijkstra_reach (V Q D0 S0 : Nat) (m₀ : Mem) (hN : 1024 ≤ m₀.next) 
   obtain ⟨s6, s7, s8, s9, s10⟩ := hS'
   drunI [e6, e7, e8, e9, e10, e11, e12, e13, e14, s6, s7, s8, s9, s10, Nat.mul_zero, Nat.zero_add]
   dstp
-  dsimp only
+  try dsimp only
   refine main_loop (m₀ := m₀) hN hV1 hV hQ hVQ hD0 hS0 hVQ' hW0 hW1 hδ ((V - 1) - 0) 0 _ _ (some "31")
     rfl (by omega) ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · simp only [DEnv]; dnrm [e6, e7, e8, e9, e10, e11, e12, e13, e14, and_self]

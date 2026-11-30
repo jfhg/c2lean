@@ -8,7 +8,7 @@
 #   4. fuzz            counterexample search against every Bool spec
 #   5. ub_check        UB corpus verdicts vs examples/ub/manifest.tsv
 #
-# Mid-migration proofs (Addtwice/Sum/Xtea/Qsort/DijMin — see TODO.md) are
+# Mid-migration proofs (Makefile PENDING_PROOFS; none at present) are
 # imported by nothing, so lake/leanchecker/audit skip them; everything
 # GREEN is fully kernel-checked twice (lake build + leanchecker --fresh).
 #

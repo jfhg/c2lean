@@ -709,8 +709,7 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
   by_cases hl2 : 2 ≤ len
   · have hW' : hiW = lo + len - 1 := by rw [hW, hiW_pos lo len (by omega) (by omega)]
     have hc : lo < lo + len - 1 := by omega
-    apply Reach.step'
-    · rfl
+    refine Reach.step _ _ _ (stepOne_callv rfl rfl) ?_
     simp only [List.map, h0, h1, h2, hW']
     nrm []
     runQ [hc]
@@ -774,8 +773,8 @@ theorem qs_call : ∀ n len, len = n → ∀ {fn lbl : String} {prev : Option St
       rw [hfr2 _ (by omega) (fun u _ _ => by omega) (by omega)]; exact hpb t (by omega) (by omega)
     intro m3 hq3
     obtain ⟨hq3n, hq3fr, hq3perm, hq3sort⟩ := hq3
-    stpQ
-    stpQ
+    refine Reach.jump rfl ?_
+    refine Reach.step _ _ _ stepOne_retv_retTo ?_
     -- array facts
     have hL : segN m3 a lo (p - lo) = segN m2 a lo (p - lo) :=
       segN_congr _ _ _ _ _ (fun t h1 h2 => hq3fr _ (by omega) (fun u _ _ => by omega))

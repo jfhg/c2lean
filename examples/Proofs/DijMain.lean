@@ -92,7 +92,7 @@ theorem at41 {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M
   rw [s6] at t6; rw [s7] at t7; rw [s8] at t8; rw [s9] at t9; rw [s10] at t10; rw [s12] at t12
   drunI [e6, e7, e8, e9, e10, e11, e12, e13, e14, t6, t7, t8, t9, t10, t12]
   dstp
-  dsimp only
+  try dsimp only
   obtain ⟨r1, r2, r3⟩ := m0r_reads hN hV1 hV hQ hVQ hD0 hS0 hVQ' hu g
   refine relax_loop (c := c) (M0 := M0r M1 N S0 u)
     hN hV1 hV hQ hVQ hD0 hS0 hVQ' hu (by rw [r1 u hu, ite_eq_left rfl]; omega)
@@ -111,7 +111,7 @@ theorem at41 {N V Q D0 S0 c : Nat} {k : Cont} {D : Config → Prop} {E : Env} {M
   dstp
   drunI [f6, f7, f8, f9, f10, f11, f12, f13, f14, u6, u7, u8, u9, u10, s12']
   dstp
-  dsimp only
+  try dsimp only
   refine hk u _ (Mem.set M' (N + 24) (c + 1)) hu hSu hmin ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · simp only [DEnv]; dnrm [f6, f7, f8, f9, f10, f11, f12, f13, f14, and_self]
   · refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> dnrm [u6, u7, u8, u9, u10]

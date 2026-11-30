@@ -1,63 +1,49 @@
 # TODO
 
-## Phase 1 (integer UB semantics) — machine done, proof migration open
+## Phase 1 (integer UB semantics) — done
 
-The machine and frontend are UB-aware (commit `7955303` + this):
+The machine and frontend are UB-aware (commit `7955303` + follow-ups):
 `Instr.bin` carries LLVM's `nsw`/`nuw` flags, `binUB` is the UB oracle,
 `stepOne` refuses a flagged violating binop with `StepR.err ("UB: <op>")`,
 and the frontend parses `nsw`/`nuw` (i32), `ashr`, `sdiv`/`udiv`,
-`srem`/`urem`.  The UB corpus now DETECTS `sovfl.c` (add), `shift32.c`
-(shl) and `divzero.c` (sdiv); the manifest is flipped accordingly.
-Specs were tightened where the C itself had UB: `twice` (x < 2^30),
-`addtwice` (halves < 2^29), `bump` (counter < 2^31 - 1), `sum`
-(elements < 2^28).
+`srem`/`urem`.  The UB corpus DETECTS `sovfl.c` (add), `shift32.c`
+(shl) and `divzero.c` (sdiv).  Specs were tightened where the C itself
+had UB: `twice` (x < 2^30), `addtwice` (halves < 2^29), `bump`
+(counter < 2^31 - 1), `sum` (elements < 2^28).
 
-**Open: long-run proofs.**  With flags preserved, whole-run `rfl` no
-longer reduces through a flagged binop, so every affected proof must step
-via `Reach` and discharge `binUB … = false` at flagged ops.  Status:
+**Proof migration: complete.**  Every spec is GREEN in STRICT mode
+(`PENDING_PROOFS`/`PENDING_SPECS` are empty).  What it took, for the
+record (the earlier diagnosis — "long `runR` chains overflow the
+kernel's native stack, split at pinned configs" — was only right for
+`Addtwice`):
 
-- GREEN (gate-checked): `Reach`, `Twice` (`twice_cspec`, ~20 steps),
-  `Globals`, `Sum`, `Sorting`, `Swap`, `DijInfra`, `DijGraph`,
-  `DijkstraSpec`, `Dijkstra`, `Xtea`.
-- PENDING (imported by nothing; `lake build` and the audit skip them,
-  audit prints `AUDIT-PENDING`): `Addtwice`, `Qsort`, `DijMin`
-  (+ `DijLoops`/`DijMain`/`DijFinal`/`DijNaive`/`DijkstraCspec`
-  which import `DijMin`).  Specs affected: addtwice, sort, dijkstra.
+- `Addtwice`: compositional.  `twice_call` summarizes one call of
+  `twice` from an arbitrary caller frame; the caller is a handful of flat
+  `stepOne_*` steps around two uses of it (0.6 s, was a stack overflow).
+- `stepOneX` (`Reach.lean`), the shared shallow stepper, had three
+  performance bugs that made Qsort/DijMin diverge:
+  (a) the `binUB_add_ok` alternative was UNGUARDED: `apply` against a
+      `sub`/`mul` goal made the unifier unfold `binUB` over the symbolic
+      env chain (`maxRecDepth`).  The `binUB` discharge now lives in
+      `binUBX`, each alternative guarded by a reducible `show` on the
+      opcode, with new lemmas `binUB_sub_ok`, `binUB_sub_nsw_ok`
+      (`pi - 1` with `pi = 0`), `binUB_add_m1` (`x + 4294967295`),
+      `binUB_mul_ok` (`u * V`);
+  (b) every LOSING `apply stepOne_<op>` unfolded `stepOne` over the whole
+      config, so a step's cost grew geometrically down a chain.  The flat
+      lemmas are now tried first under `with_reducible` (instant mismatch),
+      with the old default-transparency alternatives kept as fallback;
+  (c) terminators had no lemma and fell through all failing alternatives
+      to `rfl` (543 s for one `jump` in `minDistance`).  `stepOne_jump`,
+      `stepOne_ret_retTo`, `stepOne_retv_retTo` are now in the fast tier.
+- Small proof edits: Qsort's `qs_call` steps its `callv`/`jump`/`retv`
+  with the flat lemmas directly; three `dsimp only` after a `dstp` in
+  DijMain/DijFinal became `try dsimp only` (the jump step now yields a
+  flat config, nothing left to simplify).
 
-The Xtea fix (per-loop stepping + SHALLOW `binUB` discharge, no `hubF`
-unfolds) was generalized to `stepOneX`/`runX` in `Reach.lean` and fixed
-`Sum` outright (3.1 s, `maxRecDepth 100000`).  `runR` now also steps via
-`stepOneX` (with a `hubF` fallback for `m₀.get`-shaped operands), which
-keeps `Twice`/`Globals` green.  What still fails: the straight-line
-~45-step `Addtwice` chain (kernel stack overflow is the CHAIN, not the
-bin side conditions) and the qsort/dijkstra loop proofs.  Qsort/DijMin
-were routed through the shallow stepper (`runQ`/`runQb`/`stpQ`/`dstep`
-macros added; `binUB_sub_ok` for the `j-1`/`hi-1` flagged subs) but still
-fail at the same four Qsort sites (partition-loop `runQb` at the flagged
-sub steps, one `refine ih` whnf, the sort-entry `runQ`) and DijMin's
-`md_loop` (whnf timeout — the flagged `v+1` operand won't reduce to a
-form omega can close; needs per-site goal inspection).  Notes for the
-next attempt: (a) `stepOneX`'s quotation must not contain nested `·`
-bullets beyond the existing depth — a deeper bullet silently changes the
-macro and reintroduces the stack wall (use `<;>` combinators, not
-bullets); (b) `binUB_sub_ok` is not yet wired into `stepOneX` for that
-reason — wire it as `(apply binUB_sub_ok <;> simp only [...] <;> omega)`.
-
-Root cause for the pending set: `runR` chains of ~45+ machine steps make
-the kernel's defeq checks recurse deep enough to overflow lean's native
-stack ("Stack overflow detected", exit 134) — independent of
-`maxRecDepth`/`maxHeartbeats`/`--tstack` (all knobs were probed; 8 GiB
-stacks only convert the crash into a >4M `maxRecDepth` failure: the
-whnf chain is genuinely pathological, not merely big).  `twice_cspec`
-(~20 steps) is the reference of what passes.  The fix is proof-level:
-split each long run at PINNED intermediate configurations (explicit
-`have : Reach C_mid D` steps, `C_mid` written out via `blkCfg` + a
-concrete env list) so every kernel defeq stays shallow; alternatively
-telescope the `Reach` predicate itself.  This is the next work item.
-
-`examples/Makefile` carries the GREEN / PENDING lists (aggregator +
-`C2LEAN_PENDING` audit marks); `tools/check.sh` is the gate and is fully
-green with the pending set excluded.
+Rule for new proofs: never leave a stepper alternative that can lose
+at default transparency in front of a likely winner — every `apply` that
+fails on a big symbolic config is paid in full.
 
 ## Phase 2 candidates (memory UB)
 

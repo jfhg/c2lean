@@ -318,23 +318,91 @@ macro_rules
 Same one-instruction-at-a-time discipline as `stepOneF`/`runIF`, but the
 flagged-binop side condition is discharged SHALLOWLY: unflagged ops match
 `binUB _ false false _ _ = false` syntactically (no `binUB` ever unfolds on
-symbolic operands), and flagged adds go through `binUB_add_ok` + omega.
+symbolic operands), and flagged adds/subs go through `binUB_add_ok` /
+`binUB_sub_ok` / `binUB_add_m1` (the `x + 4294967295` decrement) + omega.
+Each of those is GUARDED by a reducible `show` on the opcode: an
+unguarded `apply binUB_add_ok` against a `sub` goal makes the unifier
+unfold `binUB` on both sides over the symbolic env chain, which is what
+hit `maxRecDepth` in the qsort/dijkstra loop bodies.
 That keeps every kernel defeq shallow, so loop-body stepping stays cheap
 (`Xtea` builds in ~3.5 s at `maxRecDepth 100000`); `stepOneF`'s `hubF`/`rfl`
 path can drive the kernel megadeep on flagged steps in long bodies. -/
+/-- `x + (-1)` as clang emits a signed decrement (`add nsw x, 4294967295`):
+    defined for every non-negative signed `x` (no `nuw` on this form). -/
+theorem binUB_add_m1 {nsw : Bool} {a : Nat} (ha : a < 2147483648) :
+    binUB .add nsw false a 4294967295 = false := by
+  have h1 : sgn 4294967295 = -1 := by decide
+  simp only [binUB, sovf32, sgn_id a ha, h1]
+  cases nsw <;> simp <;> omega
+
+/-- A signed-only (`nsw`, no `nuw`) subtraction of two non-negative signed
+    words never overflows — `0 - 1 = -1` included (qsort's `pi - 1`). -/
+theorem binUB_sub_nsw_ok {nsw : Bool} {a b : Nat} (ha : a < 2147483648) (hb : b < 2147483648) :
+    binUB .sub nsw false a b = false := by
+  simp only [binUB, sovf32, sgn_id a ha, sgn_id b hb]
+  cases nsw <;> simp <;> omega
+
+/-- A flagged `mul` of two non-negative signed words whose exact product
+    stays below `2^31` (dijkstra's `u * V` row offset). -/
+theorem binUB_mul_ok {nsw nuw : Bool} {a b : Nat} (ha : a < 2147483648) (hb : b < 2147483648)
+    (h : a * b < 2147483648) : binUB .mul nsw nuw a b = false := by
+  have e : (a : Int) * (b : Int) = ((a * b : Nat) : Int) := by simp
+  simp only [binUB, sovf32, sgn_id a ha, sgn_id b hb, e]
+  cases nsw <;> cases nuw <;> simp <;> omega
+
+/-- Discharge one `binUB … = false` side goal of `stepOne_bin` shallowly
+    (see `stepOneX`).  No `·` bullets in here, only `<;>`: see TODO.md. -/
+syntax "binUBX" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| binUBX $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| first
+        | ((with_reducible show binUB _ false false _ _ = false); rfl)
+        | ((with_reducible show binUB BinOp.add _ _ _ _ = false)
+           apply binUB_add_ok <;> simp only [evOperand, Env.get_set', Env.get_cons,
+             Env.get_nil, reduceIte, String.reduceEq, ite_true, ite_false, $xs,*] <;> omega)
+        | ((with_reducible show binUB BinOp.sub _ _ _ _ = false)
+           apply binUB_sub_ok <;> simp only [evOperand, Env.get_set', Env.get_cons,
+             Env.get_nil, reduceIte, String.reduceEq, ite_true, ite_false, $xs,*] <;> omega)
+        | ((with_reducible show binUB BinOp.sub _ false _ _ = false)
+           apply binUB_sub_nsw_ok <;> simp only [evOperand, Env.get_set', Env.get_cons,
+             Env.get_nil, reduceIte, String.reduceEq, ite_true, ite_false, $xs,*] <;> omega)
+        | ((with_reducible show binUB BinOp.mul _ _ _ _ = false)
+           apply binUB_mul_ok <;> simp only [evOperand, Env.get_set', Env.get_cons,
+             Env.get_nil, reduceIte, String.reduceEq, ite_true, ite_false, $xs,*] <;> omega)
+        | ((first
+             | (with_reducible show binUB BinOp.add _ false _ (evOperand _ (Operand.imm 4294967295)) = false)
+             | (with_reducible show binUB BinOp.add _ false _ 4294967295 = false))
+           apply binUB_add_m1 <;> simp only [evOperand, Env.get_set', Env.get_cons,
+             Env.get_nil, reduceIte, String.reduceEq, ite_true, ite_false, $xs,*] <;> omega)
+        | hubF [$xs,*])
+
+/-- One instruction step.  The flat lemmas are tried FIRST under
+    `with_reducible`: against a literal config a mismatched opcode then fails
+    at once, instead of the unifier unfolding `stepOne` over the whole
+    (growing) configuration for every losing alternative — that made each
+    step's cost grow geometrically along qsort's `runQ` chains.  The
+    default-transparency alternatives stay as the fallback for configs that
+    are not yet literal.  Terminators (`jump`, returns into a `retTo` frame)
+    get their flat lemmas in the fast tier too: before, they fell through
+    every failing default-transparency `apply` to the final `rfl`, which
+    cost minutes per step on dijkstra's `minDistance` loop. -/
 syntax "stepOneX" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| stepOneX $[[$xs,*]]?) => do
     let xs := xs.map (·.getElems) |>.getD #[]
     `(tactic| (try cfgF [$xs,*]); first
-        | (apply stepOne_bin
-           · first
-             | ((with_reducible show binUB _ false false _ _ = false); rfl)
-             | (apply binUB_add_ok
-                · simp only [evOperand, Env.get_set', Env.get_cons, Env.get_nil,
-                    reduceIte, String.reduceEq, ite_true, ite_false, $xs,*]
-                  omega)
-             | hubF [$xs,*])
+        | ((with_reducible apply stepOne_bin) <;> binUBX [$xs,*])
+        | (with_reducible apply stepOne_icmp)
+        | (with_reducible apply stepOne_select)
+        | (with_reducible apply stepOne_alloca)
+        | (with_reducible apply stepOne_load)
+        | (with_reducible apply stepOne_store)
+        | (with_reducible apply stepOne_gep)
+        | ((with_reducible apply stepOne_jump) <;> rfl)
+        | (with_reducible apply stepOne_ret_retTo)
+        | (with_reducible apply stepOne_retv_retTo)
+        | (apply stepOne_bin <;> binUBX [$xs,*])
         | apply stepOne_icmp
         | apply stepOne_select
         | apply stepOne_alloca

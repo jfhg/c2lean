@@ -18,19 +18,21 @@
 # is purely handwritten Lean.  `lake` must run from the repo root.
 #
 # GREEN lists the proof modules that currently build; the aggregator and
-# the lakefile reference exactly these.  PENDING_PROOFS are mid-migration
-# to the Phase-1 UB semantics (long stepping chains overflow the kernel's
-# native stack; see TODO.md) and are compiled manually by whoever picks
-# them up:  lake env lean examples/Proofs/<Name>.lean
+# the lakefile reference exactly these.  PENDING_PROOFS / PENDING_SPECS are
+# for proofs mid-migration (excluded from the aggregator, AUDIT-PENDING in
+# the audit); compile one manually with
+#   lake env lean examples/Proofs/<Name>.lean
+# Both lists are empty since the Phase-1 migration finished (see TODO.md).
 
 PY ?= python3
 STRICT ?= 1
 SRC := $(wildcard *.c)
-GREEN := Reach Twice Globals Sum Sorting Swap DijInfra DijGraph DijkstraSpec Dijkstra Xtea
+GREEN := Reach Twice Addtwice Globals Sum Sorting Swap Qsort DijInfra DijGraph DijkstraSpec Dijkstra \
+  DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec Xtea
 # proof files mid-migration (excluded from the aggregator):
-PENDING_PROOFS := Addtwice Qsort DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec
+PENDING_PROOFS :=
 # specs (bare fn names) whose proofs live in PENDING_PROOFS:
-PENDING_SPECS := addtwice,dijkstra,sort
+PENDING_SPECS :=
 .DEFAULT_GOAL := all   # (explicit: `gen` must not become the default)
 
 .PHONY: all gen proofs clean fuzz ub

@@ -27,10 +27,9 @@ roots = ["C2Lean.McjitCheck"]
 
 # Handwritten proofs.  The generated aggregator `examples/Proofs.lean`
 # (Makefile GREEN set) is the root; it imports exactly the modules that
-# currently build.  Mid-migration proofs (Addtwice, Sum, Xtea, Qsort,
-# DijMin + the Dij modules that import it — see TODO.md) sit in Proofs/
-# but are imported by nothing, so `lake build` skips them; compile one
-# with `lake env lean examples/Proofs/<Name>.lean`.
+# currently build.  A proof mid-migration (Makefile PENDING_PROOFS; none
+# at present) sits in Proofs/ but is imported by nothing, so `lake build`
+# skips it; compile one with `lake env lean examples/Proofs/<Name>.lean`.
 [[lean_lib]]
 name = "Examples"
 srcDir = "examples"
