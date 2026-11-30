@@ -47,6 +47,8 @@ cd examples
 make                 translate every .c to Lean, build, print the axiom audit
 make gen             only write the generated Lean (into build/)
 make proofs          only regenerate the Proofs.lean aggregator
+make fuzz            counterexample search: random inputs vs every Bool spec
+make ub              UB corpus: verdicts for examples/ub/ vs its manifest
 make clean           remove everything generated
 make calibrate       MCJIT cross-check: run the examples as real machine
                      code and kernel-check that the Lean machine agrees
@@ -54,7 +56,32 @@ make calibrate       MCJIT cross-check: run the examples as real machine
 The audit lists each spec: `AUDIT <name>` with the axioms its proof
 uses (and fails the build if a proof states the wrong proposition or
 uses more than `propext, Classical.choice, Quot.sound`), or
-`AUDIT-MISSING <name>` when no proof exists yet.
+`AUDIT-MISSING <name>` when no proof exists yet.  In STRICT mode (the
+Makefile default, `STRICT=0` to relax) a spec without a proof fails
+the build outright.
+
+## Counterexample search and the UB corpus
+
+`make fuzz` (or `python3 tools/fuzz.py`) runs the Lean machine on
+random inputs and evaluates the *executable twin* of every Bool spec —
+the generator emits `<fn>_ccheck` next to each `<fn>_cspec_type`, same
+spec text, `Bool`-valued on concrete arguments.  A `VIOLATED` verdict
+is a counterexample to a spec somebody believes; the tool exits nonzero
+when any finding appears.  Prop-valued specs (dijkstra) are not
+evaluable and are skipped.
+
+`examples/ub/` is the negative-test corpus: tiny C snippets each
+containing one known UB (signed overflow, off-by-one write, return of
+a local's address, uninitialised read, shift by 32, division by zero).
+`python3 tools/ub_check.py` runs each through the machine on random
+inputs and compares the verdict against `examples/ub/manifest.tsv`.
+Today the semantics detects none of them (memory is total, overflow
+wraps, `sdiv` is not even translated) — the manifest records exactly
+that, and gaining UB detection means flipping manifest entries from
+`not-detected` to `detected` as the machine learns each check.
+
+`tools/check.sh` is the full local gate: make + calibrate + leanchecker
++ fuzz + ub corpus, in one command.
 
 ## Handing a spec to a prover
 

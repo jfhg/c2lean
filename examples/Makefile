@@ -3,23 +3,34 @@
 #   make       translate every .c to Lean, build everything with lake
 #              (the kernel checks every proof), print the axiom audit:
 #              `AUDIT <name>` = proved spec + its axioms,
-#              `AUDIT-MISSING <name>` = spec without a proof.
+#              `AUDIT-MISSING <name>` = spec without a proof
+#              (with STRICT=1, the default, a missing proof FAILS the build;
+#               `make STRICT=0` downgrades it to informational).
 #   make gen   only write the generated Lean (into build/)
 #   make proofs  only regenerate the Proofs.lean aggregator
+#   make fuzz    counterexample search (tools/fuzz.py) on every Bool spec
+#   make ub      UB corpus verdicts (tools/ub_check.py) vs the manifest
 #   make clean remove everything generated (stays inside examples/)
 #
 # Everything generated lives under build/ (gitignored); the source tree
 # is purely handwritten Lean.  `lake` must run from the repo root.
 
 PY ?= python3
+STRICT ?= 1
 SRC := $(wildcard *.c)
 .DEFAULT_GOAL := all   # (explicit: `gen` must not become the default)
 
-.PHONY: all gen proofs clean
+.PHONY: all gen proofs clean fuzz ub
+
+fuzz: gen
+	@cd .. && $(PY) tools/fuzz.py
+
+ub:
+	@cd .. && $(PY) tools/ub_check.py
 
 gen:
 	@mkdir -p build/C2Lean
-	@$(PY) ../c2lean.py $(SRC) -o build/C2Lean/Programs.lean
+	@C2LEAN_STRICT=$(STRICT) $(PY) ../c2lean.py $(SRC) -o build/C2Lean/Programs.lean
 
 # The aggregator is generated, never committed: every file in Proofs/ is
 # picked up automatically.

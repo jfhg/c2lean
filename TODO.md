@@ -45,9 +45,14 @@ trap; switching one without the other reintroduces it.
 
 - **leanchecker recheck**: the audit can still be bypassed by
   `set_option debug.skipKernelTC true` or a metaprogram `addDecl`.
-  Running `leanchecker` over the built oleans closes this.
-- **STRICT mode** (specs without proofs fail the build): deliberately
-  dropped with the Makefile strip-down; revisit if the board grows.
-- **UB/poison semantics** (`nsw`, shifts >= 32, oob gep -> Res.err),
-  `modifies` (parsed, ignored), well-formedness baked into generated
-  statements, CI (GitHub Actions: make + make calibrate).
+  Running `leanchecker` over the built oleans closes this — done via
+  `tools/check.sh` (runs `lake env leanchecker --fresh Proofs`).
+- **STRICT mode**: done — `C2LEAN_STRICT=1` (Makefile default) makes a
+  spec without a proof fail the audit.
+- **UB/poison semantics** (`nsw`, shifts >= 32, oob gep -> Res.err):
+  the acceptance corpus exists (`examples/ub/` + `tools/ub_check.py`,
+  all entries currently `not-detected`); the semantics itself is the
+  next phase.  `modifies` (parsed, ignored), well-formedness baked into
+  generated statements.
+- CI: GitHub Actions deliberately skipped (2026-11); `tools/check.sh`
+  is the local gate: make + calibrate + leanchecker + fuzz + ub corpus.
