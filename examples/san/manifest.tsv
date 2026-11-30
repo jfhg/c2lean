@@ -1,0 +1,24 @@
+# Sanitizer cross-check (tools/san_check.py): machine (Safe32) vs clang
+# ASan+UBSan / MSan on the same C, same optimisation level, same inputs.
+# file	function	parameters (see tools/san_check.py)	fuel	[allowed divergences]
+#
+# UB corpus: each snippet must make BOTH sides report on some samples
+examples/ub/sovfl.c	sovfl	a:int, b:int	500
+examples/ub/shift32.c	shift32	a:int, b:int	500	c-shift
+examples/ub/divzero.c	divzero	a:int, b:int	500
+examples/ub/offbyone.c	offbyone	a:ptr(4*n), n:int[0..12]	2000
+examples/ub/uninit.c	uninit	c:int	500
+examples/ub/retlocal.c	retlocal	x:int	500
+#
+# corpus functions, on unconstrained inputs (UB where the spec's
+# precondition is violated must be reported by both sides)
+examples/twice.c	twice	x:int	500
+examples/twice.c	addtwice	a:int, b:int	500
+examples/sum.c	sum	a:ptr(4*n), n:int[0..12]	2000
+examples/qsort.c	swap	a:ptr(4), b:ptr(4)	500
+examples/qsort.c	sort	a:ptr(4*n), n:int[0..8]	20000
+examples/globals.c	get	i:int[0..6]	500
+examples/globals.c	bump		500
+examples/globals.c	read_counter		500
+examples/xtea.c	xtea	v:ptr(8), k:ptr(16)	20000
+examples/dijkstra.c	dijkstra	graph:ptr(4*V*V), dist:ptr(4*V), sptSet:ptr(4*V), src:int[0..0], V:int[1..5]	200000

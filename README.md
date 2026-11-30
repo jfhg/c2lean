@@ -101,8 +101,18 @@ or a division by zero (incl. `INT_MIN / -1`) makes `stepOne` return
 are `detected`.  Memory UB (off-by-one, use-after-return, uninitialised
 reads) is still `not-detected`; that is Phase 2.
 
+`python3 tools/san_check.py` cross-checks the machine against the real
+compiled code: every function in `examples/san/manifest.tsv` runs on the
+same random inputs under Safe32 and natively under clang's sanitizers
+(ASan+UBSan, and MSan in a separate build), at the same optimisation
+level.  The machine must refuse a run (`UB: …`) exactly when a sanitizer
+reports, with the same kind of UB (integer / memory bounds /
+uninitialised read), and otherwise agree on the result and every buffer
+word.  Known divergences are named per row (see "Known model
+boundaries") and counted, never hidden.
+
 `tools/check.sh` is the full local gate: make + calibrate + leanchecker
-+ fuzz + ub corpus, in one command.
++ fuzz + ub corpus + sanitizer cross-check, in one command.
 
 ## Handing a spec to a prover
 
@@ -152,5 +162,13 @@ worked loop example).
   so every spec must — and does, via its proof — exclude them.
   i64 arithmetic is tracked mod 2^32 and its flags are not checked;
   a proof is about the IR under these semantics.
+- The machine models LLVM IR, so **C-level UB that clang does not encode
+  in the IR is invisible to it**.  Found by the sanitizer cross-check:
+  a signed C `a << b` compiles to a plain `shl` (no `nsw`), so shifting a
+  negative value, or shifting out of the representable range, is UB in C
+  (UBSan reports it) but defined wrapping arithmetic in the IR (the
+  machine accepts it).  Shifts by 32 or more are caught on both sides.
+  Since the IR carries no such UB, clang cannot exploit it either; a spec
+  that must also exclude it has to say so in its precondition.
 - IR shapes are calibrated to clang 21.x (opaque pointers since 15);
   the frontend fails closed on anything it does not understand.

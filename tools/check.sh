@@ -7,6 +7,8 @@
 #   3. leanchecker     kernel re-check from scratch of every built olean
 #   4. fuzz            counterexample search against every Bool spec
 #   5. ub_check        UB corpus verdicts vs examples/ub/manifest.tsv
+#   6. san_check       machine (Safe32) vs clang ASan+UBSan / MSan on the
+#                      same C and inputs (examples/san/manifest.tsv)
 #
 # Mid-migration proofs (Makefile PENDING_PROOFS; none at present) are
 # imported by nothing, so lake/leanchecker/audit skip them; everything
@@ -49,4 +51,5 @@ echo "== make calibrate =="      && (cd examples && make calibrate)
 echo "== leanchecker =="         && lake env leanchecker --fresh Proofs
 echo "== fuzz =="                && python3 tools/fuzz.py
 echo "== ub corpus =="           && python3 tools/ub_check.py
+echo "== sanitizer cross-check ==" && python3 tools/san_check.py
 echo "check: ALL GREEN"

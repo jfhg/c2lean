@@ -157,13 +157,21 @@ region ending mid-word -> refused (byte granularity).
      to `valid`; removing them means reworking the Flat32-side bounds the
      proofs use (frame/array disjointness now follows from `valid`'s
      `a + n <= FRAME0` instead).
-6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
-   Phase 1 UBSan check), and implement `//@ modifies` (the allocation
-   table makes frame conditions easy to state).
+6. ✅ **Sanitizer cross-check** (see Guards below).  Still open:
+   implement `//@ modifies` (the allocation table makes frame conditions
+   easy to state).
 
 Guards: ✅ per-module proof-time budget in `tools/check.sh`
 (`PROOF_TIME_BUDGET`, default 180 s; only rebuilt modules are timed).
-Still open: the Phase 1 UBSan cross-check.
+✅ Sanitizer cross-check (`tools/san_check.py`, in the gate) — closes the
+Phase 1 UBSan criterion and the Phase 2 ASan criterion (MSan covers
+uninitialised reads): 16 functions (UB corpus + every corpus function)
+on unconstrained random inputs, Safe32 vs ASan+UBSan / MSan at the same
+-O level.  0 disagreements; verdict, UB kind, result and buffer contents
+agree.  One documented divergence (`c-shift`): signed `<<` compiles to a
+plain `shl`, so C-only shift UB is invisible to the machine (README,
+model boundaries).  Mutation-tested: running the Lean side under Flat32
+makes every memory-UB sample a reported disagreement.
 
 Lessons from the ports (tactic hazards, same family as Phase 1):
 `assumption` must be `with_reducible` in `coversSearch` (else it unfolds
