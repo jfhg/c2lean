@@ -17,9 +17,9 @@ set_option maxHeartbeats 400000000
 namespace C2Lean
 open Ll
 
-theorem dijkstra_cspec : dijkstra_cspec_type := by
+theorem dijkstra_flat : dijkstra_flat_type := by
   intro g d s src V m₀ hpre
-  obtain ⟨hV1, hV, hsrc, hg, hd, hs, hG⟩ := hpre
+  obtain ⟨_, hV1, hV, hsrc, hg, hd, hs, hG⟩ := hpre
   subst hg; subst hsrc; subst hd; subst hs
   obtain ⟨fuel, r, m, hrun, hr, hpost⟩ :=
     Dijkstra.dijkstra_correct_fixed V m₀ hV1 hV hG

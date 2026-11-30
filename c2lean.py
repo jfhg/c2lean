@@ -492,6 +492,21 @@ def parse_c(path):
             sp = {}
             if "semantics" in pending:
                 sp["semantics"] = pending.pop("semantics")
+            # A Safe32 spec may pair Prop-valued `requires` with Bool
+            # `valid`-only clauses (regions): split those off, so the
+            # Prop/Bool mixing rule applies to the rest.
+            vclauses = []
+            if "requires" in pending and \
+                    any(p for p, _ in pending["requires"]) and \
+                    any(not p for p, _ in pending["requires"]):
+                rest = []
+                for p, t in pending["requires"]:
+                    if not p and all(re.match(r"valid\b", strip_outer_parens(c))
+                                     for c in split_top(strip_outer_parens(t), "&&")):
+                        vclauses.append(t)
+                    else:
+                        rest.append((p, t))
+                pending["requires"] = rest
             for k, clauses in pending.items():
                 flags = {p for p, _ in clauses}
                 if len(flags) > 1:
@@ -502,6 +517,10 @@ def parse_c(path):
                 joiner = " ∧ " if sp.get(k + "_prop") else " && "
                 sp[k] = ("(" + joiner.join(texts) + ")") if len(texts) > 1 \
                     else texts[0]
+            if vclauses:
+                vt = " && ".join(vclauses)
+                sp["valid_text"] = vt
+                sp["requires"] = f"(({vt}) = true) \u2227 ({sp['requires']})"
             specs.append((m.group(2), param_names(m.group(3), m.group(2)), sp))
             pending = {}
         elif pending and line.split() and \
@@ -619,10 +638,18 @@ def emit_specs(out, cpath, mod, specs, ir_params, cchecks):
         if re.search(r"\bvalid\b", ens):
             sys.exit(f"{fname}: `valid` belongs in `requires`, not `ensures`")
         if sem == "Safe32":
-            if sp.get("requires_prop") and re.search(r"\bvalid\b", req):
-                sys.exit(f"{fname}: `valid` is only supported in Bool-valued "
-                         f"`requires` clauses")
-            regs = valid_regions(fname, req)
+            vt = sp.get("valid_text")
+            if vt is not None:
+                vt = scope(vt)
+                if re.search(r"\bvalid\b", req.replace(f"(({vt}) = true)", "", 1)):
+                    sys.exit(f"{fname}: `valid` inside a Prop-valued `requires` "
+                             f"clause; state regions in their own Bool clause")
+                regs = valid_regions(fname, vt)
+            elif sp.get("requires_prop") and re.search(r"\bvalid\b", req):
+                sys.exit(f"{fname}: `valid` inside a Prop-valued `requires` "
+                         f"clause; state regions in their own Bool clause")
+            else:
+                regs = valid_regions(fname, req)
             rtxt = "[" + ", ".join(f"({a}, {n})" for a, n in regs) + "] ++ projectGR"
         elif re.search(r"\bvalid\b", req):
             sys.exit(f"{fname}: `valid` declares memory regions, which only "

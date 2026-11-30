@@ -136,8 +136,8 @@ worked loop example).
 - Memory is total: unallocated reads return 0 (LLVM calls them poison);
   no `free`, no detection of memory UB (out-of-bounds, use-after-return,
   uninitialised reads).  Safety of memory is a precondition of each spec.
-  Phase 2 (in progress) adds the Safe32 semantics (opt-in per spec, see
-  "Choosing a semantics"): Flat32 plus a monitor
+  Phase 2 adds the Safe32 semantics (opt-in per spec, see "Choosing a
+  semantics"; all ten corpus specs use it): Flat32 plus a monitor
   (`C2Lean/Semantics/Safe32.lean`) that refuses accesses to unallocated
   memory, dangling frame pointers and uninitialised reads, at byte
   granularity.  **It has no pointer provenance:** an access that runs out

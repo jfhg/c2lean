@@ -14,6 +14,8 @@ int minDistance(int dist[], int sptSet[], int V) {
 
 //@ using Specs.Dijkstra;
 
+//@ semantics Safe32;
+//@ requires valid c:graph (4 * c:V * c:V) && valid c:dist (4 * c:V) && valid c:sptSet (4 * c:V);
 //@ requires Prop Dijkstra.dij_pre c:V c:src c:graph c:dist c:sptSet m₀;
 //@ ensures Prop Dijkstra.dij_post c:V c:dist m₀ cur;
 void dijkstra(int graph[], int dist[], int sptSet[], int src, int V) {

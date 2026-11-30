@@ -114,7 +114,7 @@ region ending mid-word -> refused (byte granularity).
    build after `make gen` — a pre-existing bug found by mutation test).
 4. ~~`getelementptr inbounds`~~ — dropped by decision (no provenance;
    see Decisions below).
-5. **Port qsort and dijkstra.**
+5. ✅ **Port qsort, xtea and dijkstra.**
    - ✅ **qsort** (`Proofs/QsortSafe.lean`; `sort_cspec` and `swap_cspec`
      audited under Safe32, `valid c:a (4 * c:n)`).  Same architecture as
      the Flat32 proof (continuation-passing lemmas, same loop invariants),
@@ -136,8 +136,27 @@ region ending mid-word -> refused (byte granularity).
      `covers` search finds every entry/exit access with no extra facts.
      Pitfall: the memory lemmas are applied `with_reducible`, so a folded
      `blkCfg` goal must be unfolded first (`sxstep` does).
-   - **dijkstra** remains on Flat32: the -O0 multi-loop case like qsort;
-     should reuse `Mon.Ok`/`Mon.Le` the same way.
+   - ✅ **dijkstra** (`Proofs/DijSafe.lean`, the three arrays declared
+     `valid`): `minDistance` (`MMon` + a `Mon.Le` handed back through the
+     frame pop), init/relax/main loops (`DMon` for the nine frame slots —
+     six initialised at entry, `count`/`u`/`v` allocated and initialised
+     from their first store — and `DArr` for the arrays).  673 lines vs
+     ~516 for the ported Flat32 lemmas (+30%; ~80 lines one-time setup).
+     Generator: `valid`-only Bool clauses may now sit beside Prop-valued
+     `requires` (joined as `(valid … && …) = true ∧ <prop>`).
+     Pitfall found: a late `omega` over the stepped environment in
+     `at41_safe` took 145 s; proving the transfer bounds up front, while
+     the context is small, brought the module to ~28 s.
+
+   **All 10 corpus specs are audited under Safe32.**  Follow-ups:
+   - `dist`/`sptSet` are declared `valid` (initialised) although
+     dijkstra writes them before reading — a stronger precondition than
+     needed; an "allocated only" region clause would state it exactly.
+   - The 1024-byte layout bounds (`validAt`, `c:a + 4 * c:n <= 1024`,
+     dijkstra's pinned layout and `V <= 15`) are still in the specs next
+     to `valid`; removing them means reworking the Flat32-side bounds the
+     proofs use (frame/array disjointness now follows from `valid`'s
+     `a + n <= FRAME0` instead).
 6. **ASan cross-check** (`-fsanitize=address`, same harness as the open
    Phase 1 UBSan check), and implement `//@ modifies` (the allocation
    table makes frame conditions easy to state).
