@@ -141,13 +141,6 @@ macro_rules
     `(tactic| simp only [evOperand, Env.get_set', String.reduceEq, ite_true, ite_false,
         reduceIte, $xs,*])
 
-/-- Phase 1 side condition for a flagged `add` (`nsw`/`nuw`): no UB when the
-    exact sum stays below `2^31` (then neither signed nor unsigned overflow). -/
-theorem binUB_add_ok {nsw nuw : Bool} {a b : Nat} (h : a + b < 2147483648) :
-    binUB .add nsw nuw a b = false := by
-  simp only [binUB, sovf32, sgn_id a (by omega), sgn_id b (by omega)]
-  cases nsw <;> cases nuw <;> simp <;> omega
-
 /-- Step every non-call, non-terminator instruction, normalizing after each. -/
 syntax "xstep" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules

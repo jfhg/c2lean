@@ -17,17 +17,22 @@ longer reduces through a flagged binop, so every affected proof must step
 via `Reach` and discharge `binUB … = false` at flagged ops.  Status:
 
 - GREEN (gate-checked): `Reach`, `Twice` (`twice_cspec`, ~20 steps),
-  `Globals`, `Sorting`, `Swap`, `DijInfra`, `DijGraph`, `DijkstraSpec`,
-  `Dijkstra`, `Xtea` (per-round loop lemmas + flat step lemmas; the
-  `show binUB _ false false _ _ = false` trick keeps side conditions
-  shallow — kernel depth stays bounded, builds in ~3.5 s).
+  `Globals`, `Sum`, `Sorting`, `Swap`, `DijInfra`, `DijGraph`,
+  `DijkstraSpec`, `Dijkstra`, `Xtea`.
 - PENDING (imported by nothing; `lake build` and the audit skip them,
-  audit prints `AUDIT-PENDING`): `Addtwice`, `Sum`, `Qsort`, `DijMin`
+  audit prints `AUDIT-PENDING`): `Addtwice`, `Qsort`, `DijMin`
   (+ `DijLoops`/`DijMain`/`DijFinal`/`DijNaive`/`DijkstraCspec`
-  which import `DijMin`).  Specs affected: addtwice, sum, sort,
-  dijkstra.  The Xtea fix (per-loop stepping, not one long `runR`
-  chain) is the pattern to follow for `Sum`; `Addtwice` needs its single
-  ~45-step chain split at pinned intermediate configs.
+  which import `DijMin`).  Specs affected: addtwice, sort, dijkstra.
+
+The Xtea fix (per-loop stepping + SHALLOW `binUB` discharge, no `hubF`
+unfolds) was generalized to `stepOneX`/`runX` in `Reach.lean` and fixed
+`Sum` outright (3.1 s, `maxRecDepth 100000`).  `runR` now also steps via
+`stepOneX` (with a `hubF` fallback for `m₀.get`-shaped operands), which
+keeps `Twice`/`Globals` green.  What still fails: the straight-line
+~45-step `Addtwice` chain (kernel stack overflow is the CHAIN, not the
+bin side conditions) and the qsort/dijkstra loop proofs, which still use
+the frozen pre-Phase-1 macros (`runI`/`brn`) — migrating them to the
+`runX` pattern is the next work item.
 
 Root cause for the pending set: `runR` chains of ~45+ machine steps make
 the kernel's defeq checks recurse deep enough to overflow lean's native

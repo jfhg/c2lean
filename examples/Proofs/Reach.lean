@@ -313,15 +313,47 @@ macro_rules
         | apply stepOne_retv_top
         | rfl))
 
+/-! ### `stepOneX` / `runX` — the Xtea-calibrated stepper
+
+Same one-instruction-at-a-time discipline as `stepOneF`/`runIF`, but the
+flagged-binop side condition is discharged SHALLOWLY: unflagged ops match
+`binUB _ false false _ _ = false` syntactically (no `binUB` ever unfolds on
+symbolic operands), and flagged adds go through `binUB_add_ok` + omega.
+That keeps every kernel defeq shallow, so loop-body stepping stays cheap
+(`Xtea` builds in ~3.5 s at `maxRecDepth 100000`); `stepOneF`'s `hubF`/`rfl`
+path can drive the kernel megadeep on flagged steps in long bodies. -/
+syntax "stepOneX" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| stepOneX $[[$xs,*]]?) => do
+    let xs := xs.map (·.getElems) |>.getD #[]
+    `(tactic| (try cfgF [$xs,*]); first
+        | (apply stepOne_bin
+           · first
+             | ((with_reducible show binUB _ false false _ _ = false); rfl)
+             | (apply binUB_add_ok
+                · simp only [evOperand, Env.get_set', Env.get_cons, Env.get_nil,
+                    reduceIte, String.reduceEq, ite_true, ite_false, $xs,*]
+                  omega)
+             | hubF [$xs,*])
+        | apply stepOne_icmp
+        | apply stepOne_select
+        | apply stepOne_alloca
+        | apply stepOne_load
+        | apply stepOne_store
+        | apply stepOne_gep
+        | rfl)
+
+
 syntax "runR" ("[" Lean.Parser.Tactic.simpLemma,* "]")? ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
   | `(tactic| runR $[[$ps,*]]? $[[$fs,*]]?) => do
     let ps := ps.map (·.getElems) |>.getD #[]
     let fs := fs.map (·.getElems) |>.getD #[]
+    let all := ps ++ fs
     `(tactic|
       repeat (first
         | (apply Reach.step'
-           · stepOneF [$ps,*] [$fs,*])
+           · stepOneX [$all,*])
         | (apply Reach.done
            · first
              | rfl
@@ -329,6 +361,15 @@ macro_rules
              | (focus (constructor; doneF [$ps,*] [$fs,*]; rfl))
              | (focus (try doneF [$ps,*] [$fs,*]; rfl)))))
 
+
+
+
+syntax "runX" "[" Lean.Parser.Tactic.simpLemma,* "]" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+macro_rules
+  | `(tactic| runX [$ps,*] $[[$fs,*]]?) => do
+    let fs := fs.map (·.getElems) |>.getD #[]
+    let all := ps.getElems ++ fs
+    `(tactic| ((try nrmF [$ps,*] [$fs,*]); repeat ((apply Reach.step_i rfl; · stepOneX [$all,*]); try nrmF [$ps,*] [$fs,*])))
 
 /-! ## Corpus-parameterized stepping (the template)
 

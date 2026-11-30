@@ -375,6 +375,13 @@ def binUB : BinOp → Bool → Bool → Nat → Nat → Bool
   | BinOp.srem, _, _, a, b => b == 0 || (sgn a = -2147483648 && sgn b = -1)
   | BinOp.urem, _, _, _, b => b == 0
 
+/-- Phase 1 side condition for a flagged `add` (`nsw`/`nuw`): no UB when the
+    exact sum stays below `2^31` (then neither signed nor unsigned overflow). -/
+theorem binUB_add_ok {nsw nuw : Bool} {a b : Nat} (h : a + b < 2147483648) :
+    binUB .add nsw nuw a b = false := by
+  simp only [binUB, sovf32, sgn_id a (by omega), sgn_id b (by omega)]
+  cases nsw <;> cases nuw <;> simp <;> omega
+
 /-- `icmp` yields 0/1. -/
 def evRel : Rel → Nat → Nat → Nat
   | Rel.ult, a, b => if a < b then 1 else 0

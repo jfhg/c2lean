@@ -1,7 +1,7 @@
 import C2Lean.Programs
 import Proofs.Reach
 import Specs.Sum
-set_option maxRecDepth 4000000
+set_option maxRecDepth 100000
 set_option maxHeartbeats 8000000
 
 /-!
@@ -82,10 +82,10 @@ theorem sum_iter (m₀ : Mem) :
       omega
     by_cases hex : i + 1 = n
     · -- exit: the header's `icmp (i+1 == n)` is true; branch to "14"
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
         [hE0, hE1, hE5, hE12, hE11, hM, hw', hsbound, hsb, ha, hUBadd]
       brtF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hex]
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
         [hE0, hE1, hE5, hE12, hE11, hM, hw', hsbound, hsb, ha, hUBadd]
       refine hk _ _ ?_
       nrmF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
@@ -95,7 +95,7 @@ theorem sum_iter (m₀ : Mem) :
       rw [show m₀.get (4 * i + a) = m₀.get (a + 4 * i) from
         congrArg (m₀.get ·) (by omega), Nat.add_comm _ _]
     · -- body: `i+1 ≠ n` with `i+1 ≤ n` means `i+1 < n`; recurse with t
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq]
         [hE0, hE1, hE5, hE12, hE11, hM, hw', hsbound, hsb, ha, hUBadd]
       brnF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hex]
       refine ih (by omega) (show n = (i + 1) + t from by omega) hn8 ha (by rfl)
@@ -138,23 +138,23 @@ theorem sum_cspec : sum_cspec_type := by
     by_cases hn0 : c_n = 0
     · -- n = 0: entry branch goes straight to "14" returning 0
       have hn0' : ¬ (0 : Nat) < c_n := by omega
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0, hn0']
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0, hn0']
       brnF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn0, hn0']
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0, hn0']
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0, hn0']
       apply Reach.done
       exact ⟨0, _, rfl, by simp [SumAt, hn0]⟩
     · -- n ≥ 1: entry → "4" → first header trip (prev "4")
       have hn0' : 0 < c_n := by omega
       have h0 : m₀.get c_a < 268435456 := by simpa using hsmall 0 hn0'
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0']
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0']
       brtF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn0']
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn]
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn]
       refine Reach.jump rfl ?_
-      runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0', hsmall, ha, h0]
+      runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0', hsmall, ha, h0]
       by_cases hn1 : c_n = 1
       · -- n = 1: the header's exit check fires on the first trip
         brtF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn1]
-        runIF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0', hsmall, ha, h0]
+        runX [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0', hsmall, ha, h0]
         apply Reach.done
         refine ⟨_, _, rfl, ?_⟩
         nrmF [sumF, evPhi, w32_add, Int.reduceGT, Int.reduceLT, Nat.reduceLT, Nat.reduceMul, Nat.zero_add, beq_iff_eq] [hn, hn0', hsmall, ha, h0]
