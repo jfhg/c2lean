@@ -5,6 +5,7 @@ import Proofs.Reach
     defines the same names with the qsort simp set; the sets differ, the
     proofs below are calibrated to this one. `Ll.Instr.isCall` is shared. -/
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean
 
 theorem w32_mul (a b : Nat) (h : a * b < 4294967296) : w32 ((a : Int) * (b : Int)) = a * b := by

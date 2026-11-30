@@ -109,7 +109,7 @@ theorem dec_loop_safe (cv k0 k1 k2 k3 : Nat) (w : Nat × Nat) (M : Mem) (k : Con
 
 end C2Lean.Xtea
 
-namespace C2Lean
+namespace C2Lean.Xtea
 open Ll Spec Xtea
 
 set_option maxHeartbeats 4000000 in
@@ -172,4 +172,4 @@ theorem xtea_cspec : xtea_cspec_type := by
   refine ⟨n, 0, m, hrun, ?_⟩
   simp [getAt, hm0, hm1]
 
-end C2Lean
+end C2Lean.Xtea

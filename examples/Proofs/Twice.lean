@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Twice
 import Proofs.Reach
 set_option maxRecDepth 2000000
 set_option maxHeartbeats 8000000
@@ -16,7 +16,7 @@ set_option maxHeartbeats 8000000
   terms are too deep for the kernel; per-step `Reach` proofs stay small.
 -/
 
-namespace C2Lean
+namespace C2Lean.Twice
 open Ll Spec
 
 /-- The one `add nsw` of `twice` is defined exactly when `x < 2^30`. -/
@@ -44,4 +44,4 @@ theorem twice_flat : twice_flat_type := by
     rw [show (2 : Nat) * c_x = c_x + c_x from by omega]
     exact beq_self_eq_true _
 
-end C2Lean
+end C2Lean.Twice

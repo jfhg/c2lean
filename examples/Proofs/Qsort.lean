@@ -1,5 +1,5 @@
-import C2Lean.Programs
-import Proofs.Reach
+import Gen.Qsort
+import Proofs.QsortTactics
 import Specs.Qsort
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
@@ -20,7 +20,7 @@ spec comment, so the *generated* `sort_cspec_type` is the corrected
 statement; §2–§5 prove it.
 -/
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 
@@ -74,9 +74,9 @@ theorem sort_cspec_false : ¬ SortCSpec := by
   simp only [hbad, Bool.false_and] at hpost
   exact Bool.false_ne_true hpost
 
-end C2Lean
+end C2Lean.Qsort
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 
@@ -175,9 +175,9 @@ theorem swap_spec (x y : Nat) (m : Mem) (k : Cont) (hx : x < m.next) (hy : y < m
     have h2 : p ≠ m.next + 4 := by omega
     have h3 : p ≠ m.next := by omega
     simp only [Mem.get_set_ite, Mem.get_withNext, h1, h2, h3, ite_false]
-end C2Lean
+end C2Lean.Qsort
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 
@@ -584,9 +584,9 @@ theorem outer {N a lo hi pv : Nat} {m0 : Mem} {k : Cont} {D : Config → Prop}
         · intro q hq hq2; rw [hM2q q hq]; exact hfr q hq hq2
         · intro t h1 h2; rw [hM2 t h2]; exact hb t h1 h2
 
-end C2Lean
+end C2Lean.Qsort
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 set_option maxHeartbeats 4000000 in
@@ -936,4 +936,4 @@ theorem sort_flat : sort_flat_type := by
     exact h1.trans h2
   · simp only [sortedAt_of_pairwise m' c_a c_n hsort, permAt_of_perm m' m₀ c_a c_n hperm, Bool.and_self]
 
-end C2Lean
+end C2Lean.Qsort

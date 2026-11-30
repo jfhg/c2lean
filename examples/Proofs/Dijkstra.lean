@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Dijkstra
 
 /-!
   # Dijkstra shortest paths — end-to-end calibration
@@ -30,7 +30,7 @@ import C2Lean.Programs
 set_option maxRecDepth 400000
 set_option maxHeartbeats 800000000
 
-namespace C2Lean
+namespace C2Lean.Dijkstra
 open Ll
 
 /-- `V` vertices, `V*V` edge weights (row-major, `0` = no edge).
@@ -80,4 +80,4 @@ theorem dist_correct_4 : dijDist 4 g4 = [0, 1, 3, 4] := by native_decide
 
 theorem spt_correct_4 : dijSptCount 4 g4 = 3 := by native_decide
 
-end C2Lean
+end C2Lean.Dijkstra

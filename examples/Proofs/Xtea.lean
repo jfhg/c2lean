@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Xtea
 import Proofs.Reach
 
 /-!
@@ -236,7 +236,7 @@ theorem addw (a b : Nat) (h : a + b < 4294967296) : evBin .add a b = a + b := by
 
 end C2Lean.Xtea
 
-namespace C2Lean
+namespace C2Lean.Xtea
 open Ll Spec Xtea
 
 set_option maxHeartbeats 4000000 in
@@ -302,4 +302,4 @@ theorem xtea_flat : xtea_flat_type := by
     exact h1.trans h2
   · simp [getAt, hm0, hm1]
 
-end C2Lean
+end C2Lean.Xtea

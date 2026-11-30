@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Globals
 import Proofs.Reach
 set_option maxRecDepth 200000
 
@@ -14,7 +14,7 @@ set_option maxRecDepth 200000
   only kept the *wrapping model* honest; the C contract is stricter.)
 -/
 
-namespace C2Lean
+namespace C2Lean.Globals
 open Ll Spec
 
 theorem get_flat : get_flat_type := by
@@ -67,4 +67,4 @@ theorem read_counter_flat : read_counter_flat_type := by
   refine ⟨100, _, _, rfl, ?_⟩
   simp [read_counterF, Env.set, List.zip, evOperand, counter]
 
-end C2Lean
+end C2Lean.Globals

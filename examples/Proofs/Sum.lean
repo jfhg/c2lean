@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Sum
 import Proofs.Reach
 import Specs.Sum
 set_option maxRecDepth 100000
@@ -21,7 +21,7 @@ reduces to `m₀.get` directly.  Compare with the `-O0` shape (qsort),
 where every invariant must restate slot contents and frame disjointness.
 -/
 
-namespace C2Lean
+namespace C2Lean.Sum
 open Ll Spec Sum
 
 theorem sumAt_succ (w : WordAt) (a i : Nat) :
@@ -187,4 +187,4 @@ theorem sum_flat : sum_flat_type := by
     exact h1.trans h2
   · rw [hveq]; simp
 
-end C2Lean
+end C2Lean.Sum

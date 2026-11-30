@@ -1,5 +1,6 @@
 import Proofs.DijMin
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean
 
 /-! `dijkstra(graph, dist, sptSet, src, V)` loops, for runtime `V` (graph at 0,

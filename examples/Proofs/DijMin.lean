@@ -1,5 +1,6 @@
 import Proofs.DijInfra
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean
 set_option maxHeartbeats 4000000
 

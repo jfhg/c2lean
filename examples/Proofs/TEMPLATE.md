@@ -139,7 +139,7 @@ term, ~11 GB observed).
    the naive spec is false (`DijCounter.lean` is the model). Frame
    disjointness is load-bearing, but structural now: frames start at
    `FRAME0`, and every `valid` caller region lies below it.
-2. Read `fF` in `examples/build/C2Lean/Programs.lean`; note block labels,
+2. Read `fF` in `examples/build/Gen/<Prog>.lean`; note block labels,
    which blocks branch, which slots hold which loop counters.
 3. Define the state predicates: `FEnv` (slot ↔ address map as a conjunction),
    `FMem` (parameter slots' contents), the invariant, the frame condition.

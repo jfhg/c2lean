@@ -17,7 +17,7 @@ Monitor facts travel in two forms:
 All list/permutation mathematics is reused from `Proofs/Qsort.lean`.
 -/
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 /-- One call `swap(o1, o2)` from any caller frame whose two words are
@@ -790,4 +790,4 @@ theorem sort_cspec : sort_cspec_type := by
   refine ⟨n, 0, m', hrun, ?_⟩
   simp only [sortedAt_of_pairwise m' c_a c_n hsort, permAt_of_perm m' m₀ c_a c_n hperm, Bool.and_self]
 
-end C2Lean
+end C2Lean.Qsort

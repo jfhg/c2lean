@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Qsort
 set_option maxRecDepth 400000
 
 /-!
@@ -16,7 +16,7 @@ set_option maxRecDepth 400000
   inequalities as side-condition facts.
 -/
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll Spec
 
 theorem swap_flat : swap_flat_type := by
@@ -54,4 +54,4 @@ theorem swap_flat : swap_flat_type := by
          Mem.get_set_same, Mem.get_set_other]
     exact ⟨rfl, rfl⟩
 
-end C2Lean
+end C2Lean.Qsort

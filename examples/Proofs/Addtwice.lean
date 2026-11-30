@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Twice
 import Proofs.Reach
 
 /-!
@@ -14,7 +14,7 @@ import Proofs.Reach
   term ever nests and each kernel check stays shallow.
 -/
 
-namespace C2Lean
+namespace C2Lean.Twice
 open Ll Spec
 
 theorem ev_reg (e : Env) (n : String) : evOperand e (Operand.reg n) = Env.get e n := rfl
@@ -93,4 +93,4 @@ theorem addtwice_flat : addtwice_flat_type := by
     rw [show (2 : Nat) * c_a + 2 * c_b = (c_a + c_a) + (c_b + c_b) from by omega]
     exact beq_self_eq_true _
 
-end C2Lean
+end C2Lean.Twice

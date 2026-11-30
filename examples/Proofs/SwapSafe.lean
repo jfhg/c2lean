@@ -11,7 +11,7 @@ search finds frame slots at the head of the monitor's range list and the
 caller regions at its tail.  Aliasing (`c_a = c_b`) is allowed, as in C.
 -/
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll
 
 /-- The audited Safe32 spec: `valid c:a 4 && valid c:b 4`. -/
@@ -34,4 +34,4 @@ theorem swap_cspec : swap_cspec_type := by
   obtain ⟨n, m, hrun, hq1, hq2⟩ := hR.toRunQ
   exact ⟨n, 0, m, hrun, by simp [hq1, hq2]⟩
 
-end C2Lean
+end C2Lean.Qsort

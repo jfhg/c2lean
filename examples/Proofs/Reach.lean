@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import C2Lean
 /-!
 # Shared stepping machinery for symbolic whole-run proofs
 
@@ -127,20 +127,11 @@ theorem Mem.get_set_ite (m : Mem) (a b v : Nat) :
 theorem Reach.step' {mod : Module} {c c' : Config} {d : Config → Prop} (hs : stepOne mod c = StepR.cont c')
   (h : Reach mod c' d) : Reach mod c d := Reach.step _ _ _ hs h
 
-macro "norm" : tactic => `(tactic| simp (disch := omega) only [Mem.get_set_eq', Mem.get_set_ne', blkCfg, swapF, partitionF, quickSortF, sortF, List.lookup, evOperand, Env.get_set', Env.get_cons, Env.get_nil, roundup4_4, Nat.add_assoc, Nat.reduceAdd, reduceIte, String.reduceEq, String.reduceBEq, beq_self_eq_true, Bool.false_eq_true, ite_true, ite_false, Mem.get_withNext, Mem.set_next, Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart, List.zip, List.zipWith, List.map] )
-macro "stp" : tactic => `(tactic| (apply Reach.step'; · rfl))
-
 theorem w32_gep (x y : Nat) (h : 4 * x + y < 4294967296) :
     w32 (4 * (x : Int) + (y : Int)) = 4 * x + y := by
   rw [w32_eq _ (by omega) (by omega)]; omega
 
 theorem nat_eq_false {x y : Nat} (h : x ≠ y) : (x = y) = False := by simp [h]
-
-syntax "nrm" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| nrm $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| simp (disch := omega) only [Mem.get_set_eq', Mem.get_set_ne', blkCfg, swapF, partitionF, quickSortF, sortF, List.lookup, evOperand, Env.get_set', Env.get_cons, Env.get_nil, roundup4_4, Nat.add_assoc, Nat.reduceAdd, reduceIte, String.reduceEq, String.reduceBEq, beq_self_eq_true, Bool.false_eq_true, ite_true, ite_false, Mem.get_withNext, Mem.set_next, Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart, List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_add, w32_sub, w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero, gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false, Int.reduceLT, Nat.reduceLT, Nat.reduceBEq, decide_eq_true_eq, $xs,*])
 
 theorem Reach.br_t {mod : Module} {fn lbl : String} {prev : Option String} {c : Operand}
     {t fl : String} {e : Env} {m : Mem} {k : Cont} {is : List Instr} {tm : Term} {D : Config → Prop}
@@ -179,30 +170,6 @@ theorem Reach.step_i {mod : Module} {fn lbl : String} {prev : Option String} {i 
     (hs : stepOne mod ⟨fn, lbl, prev, i :: r, tm, e, m, k⟩ = StepR.cont c')
     (h : Reach mod c' D) : Reach mod ⟨fn, lbl, prev, i :: r, tm, e, m, k⟩ D :=
   Reach.step _ _ _ hs h
-
-syntax "brt" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| brt $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)))
-
-syntax "runI" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| runI $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try nrm [$xs,*]); repeat ((apply Reach.step_i rfl; · rfl); try nrm [$xs,*])))
-
-syntax "brn" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| brn $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl))); try nrm [$xs,*]))
-
-syntax "run" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| run $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · rfl)); try nrm [$xs,*])))
 
 /-! ## Phase 1: UB-aware stepping
 
@@ -445,36 +412,6 @@ The frozen `runI`/`run`/`stp` step slots are plain `rfl`, which no longer
 reduces through a flagged binop.  These variants keep the frozen `nrm`
 normalization but route each step through `stepOneX` with the qsort corpus
 lemmas available to the shallow `binUB` discharge. -/
-syntax "qstep" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| qstep $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| stepOneX [swapF, partitionF, quickSortF, sortF, List.lookup, roundup4_4,
-        Nat.add_assoc, Nat.reduceAdd, Mem.get_withNext, Mem.set_next,
-        Mem.get_of_next_update, Mem.next_atStart, Mem.cells_atStart, Mem.get_atStart,
-        List.zip, List.zipWith, List.map, evBin, evRel, w32_nat, w32_add, w32_sub,
-        w32_dec, w32_gep, sgn_small, Int.ofNat_lt, Int.ofNat_le, Nat.add_zero,
-        gt_iff_lt, ge_iff_le, ne_eq, Nat.reduceEqDiff, not_false_eq_true, nat_eq_false,
-        Int.reduceLT, Nat.reduceLT, Nat.reduceBEq, decide_eq_true_eq, $xs,*])
-
-syntax "runQ" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| runQ $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try nrm [$xs,*]); repeat ((apply Reach.step_i rfl; · qstep [$xs,*]); try nrm [$xs,*])))
-
-syntax "runQb" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| runQb $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| ((try nrm [$xs,*]); repeat ((first | (apply Reach.br_t; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.br_f; (focus (nrm [$xs,*]; done)); (focus rfl)) | (apply Reach.step_i rfl; · qstep [$xs,*])); try nrm [$xs,*])))
-
-syntax "stpQ" ("[" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
-macro_rules
-  | `(tactic| stpQ $[[$xs,*]]?) => do
-    let xs := xs.map (·.getElems) |>.getD #[]
-    `(tactic| (apply Reach.step'; · qstep [$xs,*]))
-
 /-! ## Corpus-parameterized stepping (the template)
 
 `nrm`/`runI`/`brn`/`brt`/`run` hardcode the qsort corpus (its function unfolds

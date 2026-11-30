@@ -21,7 +21,7 @@ allocated and initialised, plus the globals).  Its Flat32 counterpart
 `Proofs/Sum.lean`).
 -/
 
-namespace C2Lean
+namespace C2Lean.Sum
 open Ll Spec
 
 theorem sum_iter_safe (m₀ : Mem) (mo : Mon) :
@@ -161,4 +161,4 @@ theorem sum_cspec : sum_cspec_type := by
   obtain ⟨n, m, hrun⟩ := hR.toRun
   exact ⟨n, _, m, hrun, by simp⟩
 
-end C2Lean
+end C2Lean.Sum

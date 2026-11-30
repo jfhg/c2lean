@@ -1,5 +1,6 @@
 import Proofs.DijMain
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean Dijkstra
 
 set_option maxHeartbeats 2000000 in
@@ -57,6 +58,7 @@ theorem dijkstra_reach (V Q D0 S0 : Nat) (m₀ : Mem) (hN : 2147483648 ≤ m₀.
 end DijP
 
 namespace Dijkstra
+open C2Lean.Dijkstra
 open Ll C2Lean DijP
 
 /-- **Correctness for every `1 ≤ V ≤ 23169`.**  Changes w.r.t. `dijkstra_correct_type`:

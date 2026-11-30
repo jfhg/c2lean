@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Dijkstra
 import Specs.Dijkstra
 /-!
 # Dijkstra correctness — vocabulary + (retired) naive statement
@@ -29,6 +29,7 @@ algorithm.
 -/
 
 namespace Dijkstra
+open C2Lean.Dijkstra
 open C2Lean Ll
 
 /-- The graph encoded in memory, as a matrix. -/

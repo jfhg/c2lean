@@ -16,6 +16,7 @@ with `SReach`.  Monitor invariants:
 -/
 
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean Dijkstra
 
 /-! ## Tactics: the dijkstra stepping (`drunI` & co.) over `SReach` -/
@@ -664,8 +665,8 @@ theorem dijkstra_reach_safe (V Q D0 S0 : Nat) (m₀ : Mem) (mo : Mon) (hN : 2147
 
 end DijP
 
-namespace C2Lean
-open Ll Spec Dijkstra DijP
+namespace C2Lean.Dijkstra
+open Ll Spec _root_.Dijkstra DijP
 
 /-- The audited Safe32 spec: the three arrays declared `valid`. -/
 theorem dijkstra_cspec : dijkstra_cspec_type := by
@@ -707,4 +708,4 @@ theorem dijkstra_cspec : dijkstra_cspec_type := by
   rw [Nat.add_comm, hdist v hv]
   exact hδ v hv
 
-end C2Lean
+end C2Lean.Dijkstra

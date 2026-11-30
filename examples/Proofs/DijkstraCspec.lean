@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Dijkstra
 import Proofs.DijFinal
 
 /-!
@@ -14,7 +14,7 @@ import Proofs.DijFinal
 
 set_option maxHeartbeats 400000000
 
-namespace C2Lean
+namespace C2Lean.Dijkstra
 open Ll
 
 /-- The three arrays fit below the stack (`valid`, `FRAME0 = 2^31`), so
@@ -40,4 +40,4 @@ theorem dijkstra_flat : dijkstra_flat_type := by
     Dijkstra.dijkstra_correct_fixed V m₀ hV1 hV hG
   exact ⟨fuel, r, m, hrun, hpost⟩
 
-end C2Lean
+end C2Lean.Dijkstra

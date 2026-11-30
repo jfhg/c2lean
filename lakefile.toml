@@ -13,10 +13,12 @@ name = "Specs"
 srcDir = "examples"
 globs = ["Specs.**"]
 
+# One module per example program: examples/foo.c -> Gen.Foo; `make gen`
+# also writes the aggregator Gen.lean that imports them all.
 [[lean_lib]]
 name = "Generated"
 srcDir = "examples/build"
-roots = ["C2Lean.Programs"]
+roots = ["Gen"]
 
 # MCJIT ground-truth calibration module; only exists after `make calibrate`,
 # so it is deliberately NOT in defaultTargets.

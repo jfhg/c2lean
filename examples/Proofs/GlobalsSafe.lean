@@ -12,7 +12,7 @@ read only if it lands in ANOTHER allocated object (no provenance — see
 the README's model boundaries) and refuses it otherwise.
 -/
 
-namespace C2Lean
+namespace C2Lean.Globals
 open Ll Spec
 
 theorem get_cspec : get_cspec_type := by
@@ -51,4 +51,4 @@ theorem read_counter_cspec : read_counter_cspec_type := by
   obtain ⟨n, m, hrun⟩ := hR.toRun
   exact ⟨n, _, m, hrun, by simp [counter]⟩
 
-end C2Lean
+end C2Lean.Globals

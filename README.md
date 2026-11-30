@@ -124,7 +124,7 @@ boundaries") and counted, never hidden.
 Four kinds of files suffice: `C2Lean/Semantics/Flat32.lean` (the
 machine), `C2Lean/SpecLib.lean` (kernel vocabulary), the corpus
 vocabulary linked via `//@ using` (`examples/Specs/*.lean`), and the
-generated `examples/build/C2Lean/Programs.lean` (ASTs + spec
+generated `examples/build/Gen/<Prog>.lean` (one per C file: ASTs + spec
 statements).  Then ask for a proof of the respective `<fn>_cspec`.
 For anything with a loop the prover will also want
 `examples/Proofs/Reach.lean` (step-indexed machinery for symbolic runs:

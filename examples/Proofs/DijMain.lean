@@ -1,6 +1,7 @@
 import Proofs.DijLoops
 import Proofs.DijGraph
 namespace DijP
+open C2Lean.Dijkstra
 open Ll C2Lean Dijkstra
 
 /-- Memory at the start of the relaxation loop. -/

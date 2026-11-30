@@ -1,4 +1,4 @@
-import C2Lean.Programs
+import Gen.Qsort
 import Specs.Qsort
 set_option maxRecDepth 400000
 
@@ -21,7 +21,7 @@ set_option maxRecDepth 400000
 set_option maxRecDepth 1000000
 set_option maxHeartbeats 400000000
 
-namespace C2Lean
+namespace C2Lean.Qsort
 open Ll
 
 /-- Memory holding array `l` at addresses 0, 4, 8, … -/
@@ -134,4 +134,4 @@ theorem swap_carr_spec (x y : Nat) :
   set_option maxHeartbeats 100000000 in
   rfl
 
-end C2Lean
+end C2Lean.Qsort

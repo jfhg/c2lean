@@ -1,6 +1,7 @@
 import Proofs.DijkstraSpec
 /-! Pure (machine-free) Dijkstra correctness argument. -/
 namespace Dijkstra
+open C2Lean.Dijkstra
 
 theorem walkWeight_cons2 (W : W) (a b : Nat) (t : List Nat) :
     walkWeight W (a :: b :: t) = W b a + walkWeight W (b :: t) := rfl

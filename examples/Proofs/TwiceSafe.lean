@@ -10,7 +10,7 @@ import Proofs.Twice
     by `runSafe_of_flat`.  Kept as a regression test of that route.
 -/
 
-namespace C2Lean
+namespace C2Lean.Twice
 open Ll
 
 /-- The memory-safety obligation for `twice`, for ANY fuel and ANY
@@ -79,4 +79,4 @@ theorem twice_cspec : twice_cspec_type := by
   obtain ⟨n, m, h⟩ := hR.toRun
   exact ⟨n, x + x, m, h, by simp; omega⟩
 
-end C2Lean
+end C2Lean.Twice

@@ -11,7 +11,7 @@ pops it again, leaving the caller's monitor as `mo.pop m.next` — every
 caller range below `m.next` survives (`Ranges.covers_below`).
 -/
 
-namespace C2Lean
+namespace C2Lean.Twice
 open Ll
 
 theorem twice_call_safe {fn lbl d : String} {prev : Option String} {a : Operand}
@@ -52,4 +52,4 @@ theorem addtwice_cspec : addtwice_cspec_type := by
   rw [show (2 : Nat) * c_a + 2 * c_b = (c_a + c_a) + (c_b + c_b) from by omega]
   exact beq_self_eq_true _
 
-end C2Lean
+end C2Lean.Twice

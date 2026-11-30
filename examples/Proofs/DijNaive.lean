@@ -6,6 +6,7 @@ import Proofs.DijFinal
     THEOREM: the machine owns the stack (frames start at `FRAME0`), so
     `m₀.next` cannot influence a run at all. -/
 namespace Dijkstra
+open C2Lean.Dijkstra
 open Ll C2Lean
 
 theorem dijkstra_correct_naive : dijkstra_correct_type := by
