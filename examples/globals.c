@@ -5,7 +5,7 @@ int table[4] = {10, 20, 30, 40};
 //@ ensures  result == getAt old table c:i;
 int get(int i) { return table[i]; }
 
-//@ requires old counter < 4294967295;
+//@ requires old counter < 2147483647;
 //@ ensures  cur counter == old counter + 1;
 void bump(void) { counter++; }
 

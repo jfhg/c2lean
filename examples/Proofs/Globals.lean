@@ -1,4 +1,6 @@
 import C2Lean.Programs
+import Proofs.Reach
+set_option maxRecDepth 200000
 
 /-!
   Specs for `globals.c`.  Globals are ordinary memory (linker-laid-out
@@ -6,10 +8,10 @@ import C2Lean.Programs
   memory `m₀` — global reads are then direct `m₀.get` terms, the runs
   reduce by `rfl`, and the proofs are read/write rewrites.
 
-  Note the `bump` precondition `old counter < 4294967295`: without it
-  the spec is FALSE in this model (a counter at `2^32 - 1` wraps to 0).
-  C "knows" counters are small; the model hands over arbitrary memory,
-  so the bound must be stated.
+  Note the `bump` precondition `old counter < 2147483647`: `counter++`
+  compiles to `add nsw`, so Phase 1 refuses the run at `counter =
+  2^31 - 1` — exactly where C itself has UB.  (The old bound `2^32 - 1`
+  only kept the *wrapping model* honest; the C contract is stricter.)
 -/
 
 namespace C2Lean
@@ -34,13 +36,32 @@ theorem get_cspec : get_cspec_type := by
 theorem bump_cspec : bump_cspec_type := by
   intro m₀ hpre
   simp at hpre
-  refine ⟨100, 0, _, rfl, ?_⟩
-  simp [bumpF, Env.set, List.zip, evOperand, evBin, counter,
-        Mem.get_set_same]
-  have h1 : m₀.get 1048576 < 4294967295 := hpre  -- `counter` = 1048576
-  have hw : w32 ((m₀.get 1048576 : Int) + 1) = m₀.get 1048576 + 1 :=
-    w32_add (m₀.get 1048576) 1 (by omega)
-  rw [hw]
+  have hb : m₀.get 1048576 < 2147483647 := by
+    simpa [counter] using hpre   -- omega needs the literal address
+  -- `counter` lives at 1048576; hpre now bounds it below 2^31 - 1, so
+  -- the `add nsw` is defined:
+  have hUB : binUB BinOp.add true false (m₀.get 1048576) 1 = false := by
+    simp [binUB, sovf32, sgn_id (m₀.get 1048576) (by omega),
+          (show (sgn 1 : Int) = 1 from rfl)]
+    omega
+  let M := (m₀.atStart).set 1048576 (w32 (↑(m₀.get 1048576) + 1))
+  have hR : Reach projectM (blkCfg "bump" bumpF "0" none [] m₀.atStart Cont.top)
+      (fun d => stepOne projectM d = StepR.fin 0 M) := by
+    runR [hUB, bumpF]
+  obtain ⟨n, d, hfin, hrun⟩ := hR.runM
+  refine ⟨1 + n, 0, M, ?_, ?_⟩
+  · have h1 := hrun 1
+    have h2 : Ll.runM 1 projectM d = Res.val 0 M := by rw [runM_succ, hfin]
+    exact (show runModule projectM "bump" [] (1 + n) m₀ =
+        Ll.runM (1 + n) projectM (blkCfg "bump" bumpF "0" none [] m₀.atStart Cont.top)
+        from rfl) |>.trans (h1.trans h2)
+  · -- cur counter == old counter + 1
+    have hw : w32 ((m₀.get 1048576 : Int) + 1) = m₀.get 1048576 + 1 :=
+      w32_add (m₀.get 1048576) 1 (by omega)
+    show (Mem.get (m₀.atStart.set 1048576 (w32 (↑(m₀.get 1048576) + 1))) 1048576
+          == Mem.get m₀ 1048576 + 1) = true
+    rw [Mem.get_set_same, hw]
+    exact beq_self_eq_true _
 
 theorem read_counter_cspec : read_counter_cspec_type := by
   intro m₀ _

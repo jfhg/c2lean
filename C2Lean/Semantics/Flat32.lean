@@ -240,6 +240,15 @@ theorem Mem.get_of_next_update (m : Mem) (n a : Nat) :
 /-- The binary operations of this fragment (all `i32`). -/
 inductive BinOp : Type where
   | add | sub | mul | and | or | xor | shl | lshr
+  | ashr | sdiv | udiv | srem | urem
+
+/-- Display name, for UB error messages. -/
+def BinOp.name : BinOp → String
+  | .add => "add" | .sub => "sub" | .mul => "mul"
+  | .and => "and" | .or => "or" | .xor => "xor"
+  | .shl => "shl" | .lshr => "lshr" | .ashr => "ashr"
+  | .sdiv => "sdiv" | .udiv => "udiv"
+  | .srem => "srem" | .urem => "urem"
 
 /-- Comparison predicates of `icmp` (unsigned, signed, equality). -/
 inductive Rel : Type where
@@ -257,7 +266,10 @@ theorem sgn_id (x : Nat) (h : x < 2147483648) : sgn x = (x : Int) := by
 
 /-- One non-terminating instruction. -/
 inductive Instr : Type where
-  | bin  : BinOp → String → Operand → Operand → Instr
+  /-- `bin op nsw nuw dest a b`: the `nsw`/`nuw` flags are preserved from
+      the IR; `binUB` turns their violation (and shift/division UB) into
+      a machine error (poison-as-error). -/
+  | bin  : BinOp → Bool → Bool → String → Operand → Operand → Instr
   | icmp : Rel → String → Operand → Operand → Instr
   | select : String → Operand → Operand → Operand → Instr
   /-- `%d = phi [(v₀, lbl₀), (v₁, lbl₁), …]` — value depends on where
@@ -311,7 +323,10 @@ def evOperand (e : Env) (o : Operand) : Nat :=
   | Operand.reg n => Env.get e n
   | Operand.imm k => k
 
-/-- Evaluate a binary operation, always reducing to a 32-bit word. -/
+/-- Evaluate a binary operation, always reducing to a 32-bit word.
+    Total by design: the *undefined* cases (shift >= 32, division by
+    zero, `INT_MIN / -1`) evaluate to an arbitrary word here — the
+    machine refuses them via `binUB` before ever using this value. -/
 def evBin (op : BinOp) (a b : Nat) : Nat :=
   match op with
   | BinOp.add  => w32 (a + b)
@@ -322,6 +337,43 @@ def evBin (op : BinOp) (a b : Nat) : Nat :=
   | BinOp.xor  => Nat.xor a b
   | BinOp.shl  => w32 (Nat.shiftLeft a (b % 32))
   | BinOp.lshr => Nat.shiftRight a (b % 32)
+  | BinOp.ashr => w32 (Int.shiftRight (sgn a) (b % 32))
+  | BinOp.sdiv => if b == 0 then 0 else w32 (Int.tdiv (sgn a) (sgn b))
+  | BinOp.udiv => if b == 0 then 0 else a / b
+  | BinOp.srem => if b == 0 then 0 else w32 (Int.tmod (sgn a) (sgn b))
+  | BinOp.urem => if b == 0 then 0 else a % b
+
+/-- Signed-32-bit overflow of an unbounded integer result. -/
+def sovf32 (x : Int) : Bool := x < -2147483648 || x > 2147483647
+
+/-- `binUB op nsw nuw a b = true` means executing `op a b` (with those
+    IR flags) is undefined behavior under the C/LLVM contract, and the
+    machine must refuse it (poison-as-error):
+    * `nsw`/`nuw` violations on add/sub/mul/shl (the frontend preserves
+      the flags; `-O0` and `-O1` clang emits `nsw` on signed arithmetic);
+    * shifts of 32 or more on any shift (LLVM: poison, flag-independent);
+    * division/remainder by zero, and `INT_MIN / -1` (sdiv/srem).
+    Operands are 32-bit words, as everywhere in this machine. -/
+def binUB : BinOp → Bool → Bool → Nat → Nat → Bool
+  | BinOp.add,  nsw, nuw, a, b =>
+      (nsw && sovf32 (sgn a + sgn b)) ||
+      (nuw && a + b ≥ 4294967296)
+  | BinOp.sub,  nsw, nuw, a, b =>
+      (nsw && sovf32 (sgn a - sgn b)) || (nuw && a < b)
+  | BinOp.mul,  nsw, nuw, a, b =>
+      (nsw && sovf32 (sgn a * sgn b)) || (nuw && a * b ≥ 4294967296)
+  | BinOp.and,  _, _, _, _ => false
+  | BinOp.or,   _, _, _, _ => false
+  | BinOp.xor,  _, _, _, _ => false
+  | BinOp.shl,  nsw, nuw, a, b =>
+      b ≥ 32 || (nsw && sovf32 (sgn a * (2 : Int) ^ b)) ||
+      (nuw && a * 2 ^ b ≥ 4294967296)
+  | BinOp.lshr, _, _, _, b => b ≥ 32
+  | BinOp.ashr, _, _, _, b => b ≥ 32
+  | BinOp.sdiv, _, _, a, b => b == 0 || (sgn a = -2147483648 && sgn b = -1)
+  | BinOp.udiv, _, _, _, b => b == 0
+  | BinOp.srem, _, _, a, b => b == 0 || (sgn a = -2147483648 && sgn b = -1)
+  | BinOp.urem, _, _, _, b => b == 0
 
 /-- `icmp` yields 0/1. -/
 def evRel : Rel → Nat → Nat → Nat
@@ -353,8 +405,11 @@ inductive Step : Type where
 
 def execInstrs (prev : Option String) : List Instr → Env → Mem → Step
   | [], e, m => Step.ok e m
-  | Instr.bin op d a b :: r, e, m =>
-      execInstrs prev r (Env.set e d (evBin op (evOperand e a) (evOperand e b))) m
+  | Instr.bin op nsw nuw d a b :: r, e, m =>
+      let av := evOperand e a
+      let bv := evOperand e b
+      if binUB op nsw nuw av bv then Step.err ("UB: " ++ BinOp.name op)
+      else execInstrs prev r (Env.set e d (evBin op av bv)) m
   | Instr.icmp rel d a b :: r, e, m =>
       execInstrs prev r (Env.set e d (evRel rel (evOperand e a) (evOperand e b))) m
   | Instr.select d c a b :: r, e, m =>
@@ -519,8 +574,11 @@ def stepOne (mod : Module) (c : Config) : StepR :=
   match c.rest with
   | i :: r =>
       match i with
-      | Instr.bin op d a b =>
-          StepR.cont { c with rest := r, e := Env.set c.e d (evBin op (evOperand c.e a) (evOperand c.e b)) }
+      | Instr.bin op nsw nuw d a b =>
+          let av := evOperand c.e a
+          let bv := evOperand c.e b
+          if binUB op nsw nuw av bv then StepR.err ("UB: " ++ BinOp.name op)
+          else StepR.cont { c with rest := r, e := Env.set c.e d (evBin op av bv) }
       | Instr.icmp rl d a b =>
           StepR.cont { c with rest := r, e := Env.set c.e d (evRel rl (evOperand c.e a) (evOperand c.e b)) }
       | Instr.select d cc a b =>
@@ -575,6 +633,133 @@ def stepOne (mod : Module) (c : Config) : StepR :=
           match (mod.lookup c.fn).bind (fun g => g.blocks.lookup l) with
           | some (is, t) => StepR.cont { c with lbl := l, prev := some c.lbl, rest := is, tm := t }
           | none => StepR.err "missing block"
+
+/-- One flagged `binop` step, stated as a lemma: the `stepOne` reduction
+    is proved ONCE against the symbolic pattern, so a concrete proof step
+    is a single small application `stepOne_bin hub` instead of a `simp`
+    over the whole (huge, accumulated) concrete configuration.
+    This is the `binop` analogue of the branch lemmas `Reach.br_t`/`br_f`. -/
+theorem stepOne_bin {mod : Module} {fn lbl : String} {prev : Option String}
+    {op : BinOp} {nsw nuw : Bool} {d : String} {a b : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
+    (hub : binUB op nsw nuw (evOperand e a) (evOperand e b) = false) :
+    stepOne mod ⟨fn, lbl, prev, Instr.bin op nsw nuw d a b :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, Env.set e d (evBin op (evOperand e a) (evOperand e b)), m, k⟩ := by
+  simp [stepOne, hub]
+
+/-! ### Flat step lemmas for every instruction and terminator
+
+Each RHS config is stated in pattern variables (never as an update of the
+carried config), so chaining these lemmas keeps configuration terms
+LINEAR in the number of steps.  A `rfl`-assigned `stepOne` reduction,
+by contrast, re-embeds the previous config in every field, and any later
+`simp` over the result congruence-closes over an exponentially nested
+term — the source of all those mysterious `maxRecDepth` failures. -/
+
+theorem stepOne_icmp {mod : Module} {fn lbl : String} {prev : Option String}
+    {rl : Rel} {d : String} {a b : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.icmp rl d a b :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, Env.set e d (evRel rl (evOperand e a) (evOperand e b)), m, k⟩ := rfl
+
+theorem stepOne_select {mod : Module} {fn lbl : String} {prev : Option String}
+    {d : String} {cc : Operand} {a b : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.select d cc a b :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm,
+          Env.set e d (if evOperand e cc == 0 then evOperand e b else evOperand e a), m, k⟩ := rfl
+
+theorem stepOne_alloca {mod : Module} {fn lbl : String} {prev : Option String}
+    {d : String} {nbytes : Nat}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.alloca d nbytes :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, Env.set e d m.next,
+          { m with next := m.next + roundup4 nbytes }, k⟩ := rfl
+
+theorem stepOne_load {mod : Module} {fn lbl : String} {prev : Option String}
+    {d : String} {p : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.load d p :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, Env.set e d (Mem.get m (evOperand e p)), m, k⟩ := rfl
+
+theorem stepOne_store {mod : Module} {fn lbl : String} {prev : Option String}
+    {v p : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.store v p :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, e, Mem.set m (evOperand e p) (evOperand e v), k⟩ := rfl
+
+theorem stepOne_gep {mod : Module} {fn lbl : String} {prev : Option String}
+    {d : String} {b idx : Operand}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, Instr.gep d b idx :: r, tm, e, m, k⟩
+      = StepR.cont ⟨fn, lbl, prev, r, tm, Env.set e d (w32 (4 * evOperand e idx + evOperand e b)), m, k⟩ := rfl
+
+theorem stepOne_call {mod : Module} {fn lbl : String} {prev : Option String}
+    {d callee : String} {args : List Operand}
+    {g : Func} {l0 : String} {is0 : List Instr} {t0 : Term} {bs : List (String × (List Instr × Term))}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
+    (hl : mod.lookup callee = some g) (hb : g.blocks = (l0, (is0, t0)) :: bs) :
+    stepOne mod ⟨fn, lbl, prev, Instr.call d callee args :: r, tm, e, m, k⟩
+      = StepR.cont ⟨callee, l0, none, is0, t0,
+          g.params.zip (args.map (evOperand e)), m, Cont.retTo m.next fn lbl prev r tm e d k⟩ := by
+  simp [stepOne, hl, hb]
+
+theorem stepOne_callv {mod : Module} {fn lbl : String} {prev : Option String}
+    {callee : String} {args : List Operand}
+    {g : Func} {l0 : String} {is0 : List Instr} {t0 : Term} {bs : List (String × (List Instr × Term))}
+    {r : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
+    (hl : mod.lookup callee = some g) (hb : g.blocks = (l0, (is0, t0)) :: bs) :
+    stepOne mod ⟨fn, lbl, prev, Instr.callv callee args :: r, tm, e, m, k⟩
+      = StepR.cont ⟨callee, l0, none, is0, t0,
+          g.params.zip (args.map (evOperand e)), m, Cont.retTo m.next fn lbl prev r tm e "void" k⟩ := by
+  simp [stepOne, hl, hb]
+
+theorem stepOne_ret_top {mod : Module} {fn lbl : String} {prev : Option String}
+    {o : Operand} {e : Env} {m : Mem} :
+    stepOne mod ⟨fn, lbl, prev, [], Term.ret o, e, m, Cont.top⟩
+      = StepR.fin (evOperand e o) m := rfl
+
+theorem stepOne_ret_retTo {mod : Module} {fn lbl : String} {prev : Option String}
+    {o : Operand} {e : Env} {m : Mem}
+    {n : Nat} {fn' lbl' : String} {prev' : Option String}
+    {rest : List Instr} {tm' : Term} {e' : Env} {d : String} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, [], Term.ret o, e, m, Cont.retTo n fn' lbl' prev' rest tm' e' d k⟩
+      = StepR.cont ⟨fn', lbl', prev', rest, tm', Env.set e' d (evOperand e o), { m with next := n }, k⟩ := rfl
+
+theorem stepOne_retv_top {mod : Module} {fn lbl : String} {prev : Option String}
+    {e : Env} {m : Mem} :
+    stepOne mod ⟨fn, lbl, prev, [], Term.retv, e, m, Cont.top⟩
+      = StepR.fin 0 m := rfl
+
+theorem stepOne_retv_retTo {mod : Module} {fn lbl : String} {prev : Option String}
+    {e : Env} {m : Mem}
+    {n : Nat} {fn' lbl' : String} {prev' : Option String}
+    {rest : List Instr} {tm' : Term} {e' : Env} {d : String} {k : Cont} :
+    stepOne mod ⟨fn, lbl, prev, [], Term.retv, e, m, Cont.retTo n fn' lbl' prev' rest tm' e' d k⟩
+      = StepR.cont ⟨fn', lbl', prev', rest, tm', e', { m with next := n }, k⟩ := rfl
+
+theorem stepOne_jump {mod : Module} {fn lbl : String} {prev : Option String}
+    {l : String} {is : List Instr} {t : Term} {e : Env} {m : Mem} {k : Cont}
+    (hl : (mod.lookup fn).bind (fun g => g.blocks.lookup l) = some (is, t)) :
+    stepOne mod ⟨fn, lbl, prev, [], Term.jump l, e, m, k⟩
+      = StepR.cont ⟨fn, l, some lbl, is, t, e, m, k⟩ := by
+  simp [stepOne, hl]
+
+theorem stepOne_br_t {mod : Module} {fn lbl : String} {prev : Option String}
+    {cc : Operand} {t fl : String} {is : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
+    (hc : evOperand e cc ≠ 0)
+    (hl : (mod.lookup fn).bind (fun g => g.blocks.lookup t) = some (is, tm)) :
+    stepOne mod ⟨fn, lbl, prev, [], Term.br cc t fl, e, m, k⟩
+      = StepR.cont ⟨fn, t, some lbl, is, tm, e, m, k⟩ := by
+  simp [stepOne, hl, if_neg (fun h => hc (by simpa using h))]
+
+theorem stepOne_br_f {mod : Module} {fn lbl : String} {prev : Option String}
+    {cc : Operand} {t fl : String} {is : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
+    (hc : evOperand e cc = 0)
+    (hl : (mod.lookup fn).bind (fun g => g.blocks.lookup fl) = some (is, tm)) :
+    stepOne mod ⟨fn, lbl, prev, [], Term.br cc t fl, e, m, k⟩
+      = StepR.cont ⟨fn, fl, some lbl, is, tm, e, m, k⟩ := by
+  simp [stepOne, hl, hc]
 
 /-- Run at most `fuel` steps. -/
 def runM : Nat → Module → Config → Res

@@ -50,7 +50,8 @@ from llvmlite import binding as llvm
 
 OPS = {"add": "add", "sub": "sub", "mul": "mul",
        "and": "and", "or": "or", "xor": "xor",
-       "shl": "shl", "lshr": "lshr"}
+       "shl": "shl", "lshr": "lshr", "ashr": "ashr",
+       "sdiv": "sdiv", "udiv": "udiv", "srem": "srem", "urem": "urem"}
 RELS = {"ult": "ult", "ule": "ule", "ugt": "ugt", "uge": "uge",
         "slt": "slt", "sle": "sle", "sgt": "sgt", "sge": "sge",
         "eq": "eq", "ne": "ne"}
@@ -296,7 +297,20 @@ def convert_function(f):
                 ops = list(i.operands)
                 if len(ops) != 2:
                     sys.exit(f"{i.opcode} with {len(ops)} operands")
+                # `nsw`/`nuw` are KEPT for i32: the machine refuses a
+                # violating operation (poison-as-error).  On i64 the
+                # machine tracks values mod 2^32, where 64-bit overflow
+                # is not visible, so the flags cannot be honored there;
+                # they are dropped (as they always were) and MCJIT
+                # calibration guards the approximation.
+                nsw = nuw = False
+                if is_i32(i.type):
+                    fm = re.match(r"%\S+ = \w+ ((?:nsw |nuw )*)", txt)
+                    if fm:
+                        nsw = "nsw" in fm.group(1)
+                        nuw = "nuw" in fm.group(1)
                 instrs.append(f"  Ll.Instr.bin BinOp.{OPS[i.opcode]} "
+                              f"{str(nsw).lower()} {str(nuw).lower()} "
                               f"\"{val_name(i)}\" {operand(ops[0])} {operand(ops[1])}")
             elif i.opcode == "alloca":
                 m = RE_ALLOCA.match(txt)
@@ -335,7 +349,7 @@ def convert_function(f):
                     # (the machine's `gep` hardcodes the i32 scale of 4).
                     if not re.fullmatch(r"-?\d+", idx):
                         sys.exit(f"unsupported gep (nonconstant i8 index): {txt}")
-                    instrs.append(f'  Ll.Instr.bin BinOp.add "{m.group(1)[1:]}" '
+                    instrs.append(f'  Ll.Instr.bin BinOp.add false false "{m.group(1)[1:]}" '
                                   f'{tok_operand(m.group(3))} (Ll.Operand.imm {int(idx) % 2**32})')
                 else:
                     instrs.append(f'  Ll.Instr.gep "{m.group(1)[1:]}" '
@@ -351,7 +365,7 @@ def convert_function(f):
                 if not ok:
                     sys.exit(f"unsupported cast: {txt}")
                 # identity on i32 bit patterns
-                instrs.append(f'  Ll.Instr.bin BinOp.add "{d}" '
+                instrs.append(f'  Ll.Instr.bin BinOp.add false false "{d}" '
                               f'{tok_operand(v)} (Ll.Operand.imm 0)')
             elif i.opcode == "call" and RE_SMINMAX.match(txt):
                 m = RE_SMINMAX.match(txt)

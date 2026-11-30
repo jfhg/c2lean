@@ -2,6 +2,10 @@ name = "c2lean"
 version = "0.1.0"
 defaultTargets = ["C2Lean", "Generated", "Examples"]
 
+# The stepping proofs (runIF/runR chains) elaborate deep terms; the
+# default thread stack is marginal for `maxRecDepth 2000000`.
+extraOptions = ["--tstack=4194304"]
+
 [[lean_lib]]
 name = "C2Lean"
 
