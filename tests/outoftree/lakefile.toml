@@ -1,0 +1,11 @@
+# A user project: depends on c2lean, owns its C file, its generated
+# program (First/Program.lean, from first.c) and its proof.
+name = "outoftree"
+defaultTargets = ["First"]
+
+[[require]]
+name = "c2lean"
+path = "../.."
+
+[[lean_lib]]
+name = "First"

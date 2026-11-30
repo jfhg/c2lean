@@ -1,7 +1,7 @@
 import Proofs.DijkstraSpec
-import Proofs.Reach
+import C2Lean.Proof.Reach
 /-! Machine-stepping infrastructure (ported from the qsort proof).
-    Tactics carry a `d` prefix (`dnrm`, `dbrt`, ...) because `Proofs/Reach.lean`
+    Tactics carry a `d` prefix (`dnrm`, `dbrt`, ...) because `C2Lean/Proof/Reach.lean`
     defines the same names with the qsort simp set; the sets differ, the
     proofs below are calibrated to this one. `Ll.Instr.isCall` is shared. -/
 namespace DijP

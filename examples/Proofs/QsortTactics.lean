@@ -1,4 +1,4 @@
-import Proofs.Reach
+import C2Lean.Proof.Reach
 import Gen.Qsort
 /-!
 # The qsort-calibrated stepping tactics
@@ -8,7 +8,7 @@ steppers built on them (`runI`, `brn`, `run`, `qstep`, `runQ`, `runQb`,
 `stpQ`, …).  They name qsort's functions (`swapF`, `partitionF`, …), so
 they are defined here, where those names are in scope: a tactic macro's
 identifiers resolve where the macro is DEFINED (hygiene), not where it is
-used.  The program-independent tooling stays in `Proofs/Reach.lean`.
+used.  The program-independent tooling stays in `C2Lean/Proof/Reach.lean`.
 -/
 
 namespace C2Lean.Qsort

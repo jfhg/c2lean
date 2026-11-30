@@ -63,9 +63,57 @@ clang **21.x** is required (IR shapes are calibrated to it; Ubuntu's
 default `apt install clang` may give an older major — use
 `apt.llvm.org` packages or a matching toolchain).  The Lean toolchain
 version is pinned in `lean-toolchain`; `elan` picks it up automatically.
+
+```
+git clone … c2lean && cd c2lean
+lake build           # the LIBRARY: machine, spec vocabulary, proof tooling
+```
+`lake build` builds only the library — never the examples, so a fresh
+checkout builds without any generated files.
+
+### On your own C files
+
+Your C code lives in its own Lake project that depends on c2lean.
+`tests/outoftree/` is a complete, tested instance of everything below.
+
+```
+# lakefile.toml                      # lean-toolchain: copy c2lean's
+name = "myproj"
+defaultTargets = ["MyProj"]
+
+[[require]]
+name = "c2lean"
+path = "../c2lean"                   # or a git source
+
+[[lean_lib]]
+name = "MyProj"                      # MyProj.lean imports MyProj.Program, MyProj.Proof
+```
+Translate the C file (one program per call; pass several files to link
+them into one program), then build, audit and fuzz:
+```
+python3 ../c2lean/c2lean.py foo.c -o MyProj/Program.lean \
+    --module MyProj.Program --namespace MyProj \
+    --audit Check/Audit.lean --fuzz Check/Fuzz.lean --proofs MyProj.Proof
+lake build                           # program + your proofs
+lake env lean Check/Audit.lean       # AUDIT MyProj.f_cspec: [axioms] (C2LEAN_STRICT=1: missing proof fails)
+lake env lean --run Check/Fuzz.lean  # counterexample search on random inputs
+```
+`MyProj/Program.lean` holds the translated functions and, per `//@`
+spec, the statement `f_cspec_type`; your proof is
+`theorem f_cspec : f_cspec_type` in namespace `MyProj`, using
+`import C2Lean.Proof.SReach` (Safe32) or `C2Lean.Proof.Reach` (Flat32).
+The generated files are build products: regenerate them after editing
+the C file.
+
+### The examples
+
+`examples/` is the test suite and the worked examples; it is built and
+checked only from there.  Each `foo.c` is translated on its own, exactly
+as above: `build/Gen/Foo.lean`, namespace `C2Lean.Foo`, proofs in
+`examples/Proofs/`.
 ```
 cd examples
-make                 translate every .c to Lean, build, print the axiom audit
+make                 translate every .c, build, print the axiom audits
 make gen             only write the generated Lean (into build/)
 make proofs          only regenerate the Proofs.lean aggregator
 make fuzz            counterexample search: random inputs vs every Bool spec
@@ -117,19 +165,20 @@ word.  Known divergences are named per row (see "Known model
 boundaries") and counted, never hidden.
 
 `tools/check.sh` is the full local gate: make + calibrate + leanchecker
-+ fuzz + ub corpus + sanitizer cross-check, in one command.
++ fuzz + ub corpus + sanitizer cross-check + the out-of-tree project, in
+one command.
 
 ## Handing a spec to a prover
 
 Four kinds of files suffice: `C2Lean/Semantics/Flat32.lean` (the
 machine), `C2Lean/SpecLib.lean` (kernel vocabulary), the corpus
 vocabulary linked via `//@ using` (`examples/Specs/*.lean`), and the
-generated `examples/build/Gen/<Prog>.lean` (one per C file: ASTs + spec
-statements).  Then ask for a proof of the respective `<fn>_cspec`.
-For anything with a loop the prover will also want
-`examples/Proofs/Reach.lean` (step-indexed machinery for symbolic runs:
+generated program (`MyProj/Program.lean`, or `examples/build/Gen/<Prog>.lean`
+for an example: ASTs + spec statements).  Then ask for a proof of the
+respective `<fn>_cspec`.  For anything with a loop the prover will also
+want `C2Lean/Proof/Reach.lean` (step-indexed machinery for symbolic runs:
 direct reduction on a loop run diverges).  A Safe32 spec additionally needs
-`C2Lean/Semantics/Safe32.lean` and `examples/Proofs/SReach.lean` (the
+`C2Lean/Semantics/Safe32.lean` and `C2Lean/Proof/SReach.lean` (the
 same machinery over machine + monitor; `Proofs/SumSafe.lean` is the
 worked loop example).
 

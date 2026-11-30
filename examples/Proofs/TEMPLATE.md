@@ -21,8 +21,8 @@ rewritten away by the fact hypotheses.
 
 | layer | what | where |
 |---|---|---|
-| 0. machine interface | `Reach`, `Reach.bind/trans/runM`, `runModule_mono_val`, `runModule_val_unique` | `Proofs/Reach.lean` |
-| 1. stepping | `nrm`/`runI`/`brn`/`brt`/`stp`/`run` (qset), `dnrm`-family (dijkstra), `nrmF`-family (parameterized) | `Proofs/Reach.lean`, `DijInfra.lean` |
+| 0. machine interface | `Reach`, `Reach.bind/trans/runM`, `runModule_mono_val`, `runModule_val_unique` | `C2Lean/Proof/Reach.lean` |
+| 1. stepping | `nrmF`-family (parameterized), `stepOneX`, `srun`/`srunF`/`covers` (Safe32); corpus-calibrated: `nrm`/`runI`/`brn`/`runQ` (qsort), `dnrm`-family (dijkstra) | `C2Lean/Proof/Reach.lean`, `C2Lean/Proof/SReach.lean`; `QsortTactics.lean`, `DijInfra.lean` |
 | 2. per-loop lemmas | one iteration + exit, continuation-passing | `Qsort.lean` `inner1/inner2/outer`, `DijLoops.lean` `init_loop/relax_loop`, XTEA `rEnc_i/rDec_i` |
 | 3. call/return lemmas | step the `callv`, splice the callee lemma, continue at `Cont.retTo` | `Qsort.lean` `swap_call/partition_call/qs_call` |
 | 4. bridge lemmas | memory segment ↔ mathematical list (`segL/segN`, `relaxV`) | per corpus |

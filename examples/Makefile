@@ -27,7 +27,7 @@
 PY ?= python3
 STRICT ?= 1
 SRC := $(wildcard *.c)
-GREEN := Reach SReach Twice TwiceSafe Addtwice Globals Sum Sorting Swap Qsort DijInfra DijGraph DijkstraSpec Dijkstra \
+GREEN := Twice TwiceSafe Addtwice Globals Sum Sorting Swap Qsort DijInfra DijGraph DijkstraSpec Dijkstra \
   DijMin DijLoops DijMain DijFinal DijNaive DijkstraCspec Xtea SumSafe \
   SwapSafe AddtwiceSafe GlobalsSafe QsortSafe XteaSafe DijSafe
 # proof files mid-migration (excluded from the aggregator):

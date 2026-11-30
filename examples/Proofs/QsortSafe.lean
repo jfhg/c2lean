@@ -1,4 +1,4 @@
-import Proofs.SReach
+import C2Lean.Proof.SReach
 import Proofs.Qsort
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000

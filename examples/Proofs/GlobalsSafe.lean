@@ -1,4 +1,4 @@
-import Proofs.SReach
+import C2Lean.Proof.SReach
 import Proofs.Globals
 
 /-!

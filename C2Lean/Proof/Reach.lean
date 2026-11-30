@@ -1,4 +1,5 @@
-import C2Lean
+import C2Lean.Semantics.Flat32
+import C2Lean.SpecLib
 /-!
 # Shared stepping machinery for symbolic whole-run proofs
 

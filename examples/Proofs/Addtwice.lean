@@ -1,5 +1,5 @@
 import Gen.Twice
-import Proofs.Reach
+import C2Lean.Proof.Reach
 
 /-!
   Spec for `addtwice` in `twice.c` (Phase 1: three flagged `add nsw`).

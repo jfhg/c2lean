@@ -1,10 +1,10 @@
-import Proofs.SReach
+import C2Lean.Proof.SReach
 import Proofs.Twice
 
 /-!
   `twice` under Safe32 (the generated `twice_cspec_type`), proved two ways:
   * `twice_cspec` — a SINGLE WALK with `SReach` + `srun`: the style new
-    Safe32 proofs use (see `Proofs/SReach.lean`, `Proofs/SumSafe.lean`);
+    Safe32 proofs use (see `C2Lean/Proof/SReach.lean`, `Proofs/SumSafe.lean`);
   * `twice_cspec_decomp` — by DECOMPOSITION: the unchanged Flat32 proof
     `twice_flat` plus a separate safety obligation `twice_saferun`, joined
     by `runSafe_of_flat`.  Kept as a regression test of that route.

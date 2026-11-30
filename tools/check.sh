@@ -9,6 +9,9 @@
 #   5. ub_check        UB corpus verdicts vs examples/ub/manifest.tsv
 #   6. san_check       machine (Safe32) vs clang ASan+UBSan / MSan on the
 #                      same C and inputs (examples/san/manifest.tsv)
+#   7. outoftree       a separate Lake project requiring c2lean translates,
+#                      proves, audits and fuzzes its own C file
+#                      (tests/outoftree/run.sh)
 #
 # Mid-migration proofs (Makefile PENDING_PROOFS; none at present) are
 # imported by nothing, so lake/leanchecker/audit skip them; everything
@@ -28,7 +31,8 @@ cd "$(dirname "$0")/.."
 # artifacts first.
 BUDGET=${PROOF_TIME_BUDGET:-180}
 if [ "${PROOF_TIME_ALL:-0}" = 1 ]; then
-  rm -rf .lake/build/lib/lean/Proofs .lake/build/lib/lean/Proofs.*
+  rm -rf .lake/build/lib/lean/Proofs .lake/build/lib/lean/Proofs.* \
+         .lake/build/lib/lean/C2Lean/Proof
 fi
 LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
@@ -52,4 +56,5 @@ echo "== leanchecker =="         && lake env leanchecker --fresh Proofs
 echo "== fuzz =="                && python3 tools/fuzz.py
 echo "== ub corpus =="           && python3 tools/ub_check.py
 echo "== sanitizer cross-check ==" && python3 tools/san_check.py
+echo "== out-of-tree project ==" && bash tests/outoftree/run.sh
 echo "check: ALL GREEN"

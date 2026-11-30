@@ -1,5 +1,5 @@
 import Gen.Twice
-import Proofs.Reach
+import C2Lean.Proof.Reach
 set_option maxRecDepth 2000000
 set_option maxHeartbeats 8000000
 

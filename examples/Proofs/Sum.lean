@@ -1,5 +1,5 @@
 import Gen.Sum
-import Proofs.Reach
+import C2Lean.Proof.Reach
 import Specs.Sum
 set_option maxRecDepth 100000
 set_option maxHeartbeats 8000000

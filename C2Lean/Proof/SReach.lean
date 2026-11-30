@@ -1,5 +1,5 @@
 import C2Lean.Semantics.Safe32
-import Proofs.Reach
+import C2Lean.Proof.Reach
 /-!
 # `SReach` — stepping machinery for Safe32 proofs
 

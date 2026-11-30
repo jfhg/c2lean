@@ -1,5 +1,5 @@
 import Gen.Globals
-import Proofs.Reach
+import C2Lean.Proof.Reach
 set_option maxRecDepth 200000
 
 /-!

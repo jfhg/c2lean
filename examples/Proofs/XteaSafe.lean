@@ -1,4 +1,4 @@
-import Proofs.SReach
+import C2Lean.Proof.SReach
 import Proofs.Xtea
 set_option maxRecDepth 100000
 

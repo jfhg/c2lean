@@ -1063,7 +1063,7 @@ def main():
                + ("import C2Lean.Semantics.Flat32\nimport C2Lean.Semantics.Safe32\nimport C2Lean.SpecLib\nimport C2Lean.Check\n"
                   + "".join(f"import {u}\n" for u in usings)
                   + "set_option autoImplicit false\n\n")
-               + f"namespace {ns}\nopen Ll Spec\n\n"
+               + f"namespace {ns}\nopen Ll Spec C2Lean\n\n"
                + "\n".join(prog) + "\n"
                + "\n".join(spec_out) + f"\nend {ns}\n")
     # The audit is a *gate*, not a report.  For every spec proof constant it

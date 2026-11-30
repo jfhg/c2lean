@@ -1,6 +1,11 @@
 name = "c2lean"
 version = "0.1.0"
-defaultTargets = ["C2Lean", "Generated", "Examples"]
+# `lake build` builds the LIBRARY only: the machine (Flat32, Safe32), the
+# spec vocabulary, and the proof tooling (C2Lean.Proof.Reach/SReach).
+# That is all a user project needs (require c2lean, import what you use).
+# The examples below are built and checked from examples/ (`make`), never
+# by a plain `lake build`, so a checkout builds without generated files.
+defaultTargets = ["C2Lean"]
 
 [[lean_lib]]
 name = "C2Lean"
@@ -36,4 +41,3 @@ roots = ["C2Lean.McjitCheck"]
 name = "Examples"
 srcDir = "examples"
 roots = ["Proofs"]
-globs = ["Proofs", "Proofs.Reach"]

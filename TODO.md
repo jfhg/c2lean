@@ -45,6 +45,23 @@ Rule for new proofs: never leave a stepper alternative that can lose
 at default transparency in front of a likely winner — every `apply` that
 fails on a big symbolic config is paid in full.
 
+## Layout: library vs examples (2026-11-30) — done
+
+- `lake build` at the root builds only the LIBRARY (`C2Lean`: machine,
+  spec vocabulary, `C2Lean.Check`, proof tooling `C2Lean.Proof.Reach` /
+  `SReach`); the examples are built only from `examples/` (`make`).
+- Each example is its own program (`foo.c` -> `Gen.Foo`, namespace
+  `C2Lean.Foo`), translated exactly like a user's file; corpus-specific
+  tactics live with their example (`Proofs/QsortTactics.lean`,
+  `Proofs/DijInfra.lean`) because tactic macros resolve names where they
+  are DEFINED.
+- `c2lean.py --namespace/--module/--audit/--fuzz/--proofs` for
+  out-of-tree projects; `tests/outoftree/` is one, run by the gate.
+  It found a generator bug on its first run (a program outside the
+  `C2Lean` namespace could not see `CVerdict`).
+- Possible later: `examples/` as its own Lake package (option b), and a
+  multi-file example (one program linked from several C files).
+
 ## Phase 2 (memory safety) — architecture chosen, prototype green
 
 ### Decision: memory safety is a MONITOR over Flat32, not a new machine

@@ -1,5 +1,5 @@
 import Gen.Xtea
-import Proofs.Reach
+import C2Lean.Proof.Reach
 
 /-!
 # `xtea_cspec` — decrypt undoes encrypt, for every key and every block
