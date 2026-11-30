@@ -47,7 +47,7 @@ ub:
 gen:
 	@mkdir -p build/C2Lean
 	@C2LEAN_STRICT=$(STRICT) C2LEAN_PENDING="$(PENDING_SPECS)" \
-	  $(PY) ../c2lean.py $(SRC) -o build/C2Lean/Programs.lean
+	  $(PY) ../c2lean.py $(SRC) -o build/C2Lean/Programs.lean --module C2Lean.Programs
 
 # The aggregator is generated, never committed: it imports exactly GREEN.
 proofs:
