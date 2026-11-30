@@ -29,8 +29,7 @@ theorem get_cspec : get_cspec_type := by
   have hF : FRAME0 = 2147483648 := FRAME0_val
   have hne : ¬(4 * c_i + 1048580 = FRAME0) := by omega
   simp [getF, Env.set, List.zip, evOperand, roundup4, getAt, table, evBin,
-        hz, hw, hne, Mem.get_set_same, Mem.get_set_other,
-        Mem.get_of_next_update]
+        hz, hw, hne, Mem.get_set_same, Mem.get_set_other]
   rw [show (4 : Nat) * c_i + 1048580 = 1048580 + 4 * c_i by omega]
 
 theorem bump_cspec : bump_cspec_type := by

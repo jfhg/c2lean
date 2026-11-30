@@ -751,7 +751,7 @@ theorem stepOne_br_t {mod : Module} {fn lbl : String} {prev : Option String}
     (hl : (mod.lookup fn).bind (fun g => g.blocks.lookup t) = some (is, tm)) :
     stepOne mod ⟨fn, lbl, prev, [], Term.br cc t fl, e, m, k⟩
       = StepR.cont ⟨fn, t, some lbl, is, tm, e, m, k⟩ := by
-  simp [stepOne, hl, if_neg (fun h => hc (by simpa using h))]
+  simp [stepOne, hl, ite_eq_right (fun h => hc (by simpa using h))]
 
 theorem stepOne_br_f {mod : Module} {fn lbl : String} {prev : Option String}
     {cc : Operand} {t fl : String} {is : List Instr} {tm : Term} {e : Env} {m : Mem} {k : Cont}
