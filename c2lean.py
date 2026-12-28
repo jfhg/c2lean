@@ -197,7 +197,10 @@ def operand(o):
     if o.is_constant:
         v = o.get_constant_value()
         if isinstance(v, str):
-            if v in ("null", "zeroinitializer"):
+            # `null`, `zeroinitializer` and their explicitly typed pointer
+            # forms all denote address 0 in the flat model.  Keep this
+            # list exact: the translator is fail-closed, not suffix-based.
+            if v in ("null", "zeroinitializer", "ptr null", "ptr zeroinitializer"):
                 return "(Ll.Operand.imm 0)"
             sys.exit(f"unsupported constant: {v}")
         return f"(Ll.Operand.imm {v % 2**32})"
@@ -212,6 +215,8 @@ def tok_operand(t):
     if t == "true":
         return "(Ll.Operand.imm 1)"
     if t == "false":
+        return "(Ll.Operand.imm 0)"
+    if t in ("null", "zeroinitializer", "ptr null", "ptr zeroinitializer"):
         return "(Ll.Operand.imm 0)"
     return f"(Ll.Operand.imm {int(t) % 2**32})"
 
@@ -278,17 +283,31 @@ def convert_function(f):
             elif i.opcode == "br" or i.opcode == "unreachable":
                 sys.exit(f"unsupported terminator: {txt}")
             elif i.opcode == "icmp":
-                m = re.match(r"%\S+ = icmp (\w+) i(?:32|64)", txt)
+                # Pointer comparisons are address comparisons in the flat
+                # model.  Check the structured operand types as well as the
+                # printed type so mixed-type IR cannot slip through.
+                m = re.match(r"%\S+ = icmp (\w+) (i32|i64|ptr)(?=\s|$)", txt)
                 if not m or m.group(1) not in RELS:
                     sys.exit(f"unsupported icmp: {txt}")
                 ops = list(i.operands)
+                if len(ops) != 2 or any(str(o.type) != m.group(2) for o in ops):
+                    sys.exit(f"unsupported icmp operand types: {txt}")
                 instrs.append(f"  Ll.Instr.icmp Rel.{RELS[m.group(1)]} "
                               f"\"{val_name(i)}\" {operand(ops[0])} {operand(ops[1])}")
             elif i.opcode == "select":
+                # i1/ptr selects are faithful: the machine's icmp yields
+                # 1/0 (so an i1 value is a 0/1 word) and pointers are Nats.
+                # Both arms must have the same type, as required by LLVM.
                 m = re.match(r"%(?P<d>[\w.]+) = select i1 (?P<c>%[\w.]+|-?\d+|true|false), "
-                             r"i32 (?P<a>%[\w.]+|-?\d+), i32 (?P<b>%[\w.]+|-?\d+)$", txt)
+                             r"(?P<ty>i1|i32|ptr) (?P<a>%[\w.]+|-?\d+|true|false|null|ptr null|ptr zeroinitializer), "
+                             r"(?P=ty) (?P<b>%[\w.]+|-?\d+|true|false|null|ptr null|ptr zeroinitializer)$", txt)
                 if not m:
                     sys.exit(f"unsupported select: {txt}")
+                ops = list(i.operands)
+                if len(ops) != 3 or str(ops[0].type) != "i1" or \
+                        str(ops[1].type) != m.group("ty") or \
+                        str(ops[2].type) != m.group("ty"):
+                    sys.exit(f"unsupported select types: {txt}")
                 instrs.append(f'  Ll.Instr.select "{m["d"]}" {tok_operand(m["c"])} '
                               f'{tok_operand(m["a"])} {tok_operand(m["b"])}')
             elif i.opcode == "phi":

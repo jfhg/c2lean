@@ -3,13 +3,15 @@
 #
 #   1. make            regen + lake build (all GREEN proofs) + STRICT audit
 #                      (proofs mid-migration show as AUDIT-PENDING)
-#   2. make calibrate  MCJIT ground truth: Lean machine == real machine code
-#   3. leanchecker     kernel re-check from scratch of every built olean
-#   4. fuzz            counterexample search against every Bool spec
-#   5. ub_check        UB corpus verdicts vs examples/ub/manifest.tsv
-#   6. san_check       machine (Safe32) vs clang ASan+UBSan / MSan on the
+#   2. frontend regression
+#                      pointer IR translation regression tests
+#   3. make calibrate  MCJIT ground truth: Lean machine == real machine code
+#   4. leanchecker     kernel re-check from scratch of every built olean
+#   5. fuzz            counterexample search against every Bool spec
+#   6. ub_check        UB corpus verdicts vs examples/ub/manifest.tsv
+#   7. san_check       machine (Safe32) vs clang ASan+UBSan / MSan on the
 #                      same C and inputs (examples/san/manifest.tsv)
-#   7. outoftree       a separate Lake project requiring c2lean translates,
+#   8. outoftree       a separate Lake project requiring c2lean translates,
 #                      proves, audits and fuzzes its own C file
 #                      (tests/outoftree/run.sh)
 #
@@ -51,6 +53,7 @@ for ln in open(log, errors="replace"):
             bad = True
 sys.exit(1 if bad else 0)
 PY
+echo "== frontend regression ==" && python3 tests/frontend_regression.py
 echo "== make calibrate =="      && (cd examples && make calibrate)
 echo "== leanchecker =="         && lake env leanchecker --fresh Proofs
 echo "== fuzz =="                && python3 tools/fuzz.py
