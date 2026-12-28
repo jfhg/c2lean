@@ -5,10 +5,12 @@ open Spec
 Spec vocabulary for `ptr.c` (the pointer-arithmetic rung), SAFETY lens.
 
 The Safe32 monitor already refuses any access outside the declared
-window; these two predicates pin the WRITE footprint on top:
+window; these predicates pin the WRITE footprint and the search result's
+bounds on top:
 `FrameOutside` says everything outside the window is untouched (the
-in-place reversal never escapes `[a, a+4n)`), and `SameAll` says the
-read-only search writes nothing anywhere.
+in-place reversal never escapes `[a, a+4n)`), `SameAll` says the
+read-only search writes nothing anywhere, and `RetInArray` says the
+search result is null or an element of the window.
 -/
 
 namespace Ptr

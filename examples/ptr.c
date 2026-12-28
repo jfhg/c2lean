@@ -8,8 +8,9 @@
 // and initialised) and asserts under the Safe32 monitor that the run
 // terminates without a memory fault — plus a write-footprint frame:
 // `reverse` writes only inside the window, `bsearch` writes nothing at
-// all.  Functional behaviour (reversal, search correctness) is
-// deliberately NOT claimed here.
+// all.  `bsearch` additionally proves `Ptr.RetInArray`: its result is
+// null or an element of the declared window.  Functional behaviour
+// (reversal, search correctness) is deliberately NOT claimed here.
 
 // Reverse a[0..n) in place with two pointers converging from the ends.
 //@ semantics Safe32;

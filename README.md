@@ -111,6 +111,12 @@ the C file.
 checked only from there.  Each `foo.c` is translated on its own, exactly
 as above: `build/Gen/Foo.lean`, namespace `C2Lean.Foo`, proofs in
 `examples/Proofs/`.
+
+The pointer rung (`ptr.c`) adds `reverse` and `bsearch` under Safe32.
+`reverse` proves `Ptr.FrameOutside`; `bsearch` proves `Ptr.SameAll` and
+`Ptr.RetInArray`, meaning its result is null or `a + 4*i` for some
+`i < n`.  These are safety/frame properties, not full functional
+correctness.
 ```
 cd examples
 make                 translate every .c, build, print the axiom audits
@@ -139,8 +145,8 @@ is a counterexample to a spec somebody believes; the tool exits nonzero
 when any finding appears.  For Safe32 specs the sampler skips (verdict
 `big`, counted) any sample whose declared `valid` regions exceed
 `fuzzRegionBudget` (4096 bytes) before evaluating the precondition — a
-bound on what is sampled, not on what the spec states.  Prop-valued specs (dijkstra) are not
-evaluable and are skipped.
+bound on what is sampled, not on what the spec states.  Prop-valued specs
+(dijkstra and the pointer examples) are not evaluable and are skipped.
 
 `examples/ub/` is the negative-test corpus: tiny C snippets each
 containing one known UB (signed overflow, off-by-one write, return of
@@ -164,9 +170,10 @@ uninitialised read), and otherwise agree on the result and every buffer
 word.  Known divergences are named per row (see "Known model
 boundaries") and counted, never hidden.
 
-`tools/check.sh` is the full local gate: make + calibrate + leanchecker
-+ fuzz + ub corpus + sanitizer cross-check + the out-of-tree project, in
-one command.
+`tools/check.sh` is the full local gate: make + frontend regression +
+calibrate + leanchecker + fuzz + ub corpus + sanitizer cross-check + the
+out-of-tree project, in one command.  The pointer frontend regression can
+also be run directly with `python3 tests/frontend_regression.py`.
 
 ## Handing a spec to a prover
 
@@ -201,7 +208,7 @@ worked loop example).
   no `free`, no detection of memory UB (out-of-bounds, use-after-return,
   uninitialised reads).  Safety of memory is a precondition of each spec.
   Phase 2 adds the Safe32 semantics (opt-in per spec, see "Choosing a
-  semantics"; all ten corpus specs use it): Flat32 plus a monitor
+  semantics"; all twelve corpus specs use it): Flat32 plus a monitor
   (`C2Lean/Semantics/Safe32.lean`) that refuses accesses to unallocated
   memory, dangling frame pointers and uninitialised reads, at byte
   granularity.  **It has no pointer provenance:** an access that runs out
@@ -209,13 +216,17 @@ worked loop example).
   local), or straddles two adjacent allocations, is accepted, although C
   calls it UB.  A Safe32 proof therefore guarantees "only allocated,
   initialised memory is touched", not "every access stays within the
-  object its pointer came from"  Guard gaps between allocations, which would catch
-  the common small overruns, are planned (TODO.md, Phase 2).
+  object its pointer came from".  Guard gaps between allocations, which
+  would catch the common small overruns, are planned (TODO.md, Phase 2).
   Integer arithmetic UB is detected (Phase 1): `nsw`/`nuw`/shift/division
   violations make the machine refuse the run (`StepR.err "UB: <op>"`),
   so every spec must — and does, via its proof — exclude them.
   i64 arithmetic is tracked mod 2^32 and its flags are not checked;
   a proof is about the IR under these semantics.
+
+- Pointer comparisons use the flat model's raw addresses.  The pointer
+  examples compare pointers into the same array; arbitrary C pointer
+  comparisons do not have provenance-aware semantics.
 - The machine models LLVM IR, so **C-level UB that clang does not encode
   in the IR is invisible to it**.  Found by the sanitizer cross-check:
   a signed C `a << b` compiles to a plain `shl` (no `nsw`), so shifting a

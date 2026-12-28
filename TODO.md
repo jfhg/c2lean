@@ -1,5 +1,18 @@
 # TODO
 
+## Current status: pointer rung and release preparation
+
+- `ptr.c` adds Safe32 proofs for `reverse` and `bsearch`.  `bsearch`
+  also proves `Ptr.RetInArray`: the result is null or an element of the
+  declared window.
+- The frontend accepts the pointer IR shapes used by these examples, with
+  exact null handling and type checks.  `tests/frontend_regression.py` is
+  part of `tools/check.sh`.
+- `tools/jit_check.py` creates its output directory, so a clean-tree
+  `make calibrate` works.
+- GitHub Actions is deferred for now.  Remaining release work is
+  release metadata/tagging and publishing.
+
 ## Phase 1 (integer UB semantics) — done
 
 The machine and frontend are UB-aware (commit `7955303` + follow-ups):
@@ -86,8 +99,8 @@ This answers both worries — harder proofs, and wanting several semantics:
   `runSafe_val`: every Safe32 result is a Flat32 result, so a Safe32 spec
   IMPLIES its Flat32 counterpart.  Choosing the stronger semantics never
   loses anything, and a corpus can prove Flat32 first and upgrade later.
-- **Flat32 stays put.**  All 10 proofs are untouched; Flat32 remains a
-  selectable semantics (cheap, functional correctness only).
+- **Flat32 stays put.**  All 10 original Flat32 proofs are untouched;
+  Flat32 remains a selectable semantics (cheap, functional correctness only).
 
 Evidence (all in the gate): `Proofs/TwiceSafe.lean` proves `twice` under
 Safe32 as `twice_cspec` + a ~25-line mechanical `twice_saferun`; scratch
@@ -163,7 +176,8 @@ region ending mid-word -> refused (byte granularity).
      `at41_safe` took 145 s; proving the transfer bounds up front, while
      the context is small, brought the module to ~28 s.
 
-   **All 10 corpus specs are audited under Safe32.**  Follow-ups:
+   **All 12 corpus specs are audited under Safe32** (the original ten plus
+   the two pointer examples).  Follow-ups:
    - `dist`/`sptSet` are declared `valid` (initialised) although
      dijkstra writes them before reading — a stronger precondition than
      needed; an "allocated only" region clause would state it exactly.
@@ -319,5 +333,6 @@ trap; switching one without the other reintroduces it.
   mid-migration specs, printing `AUDIT-PENDING`).
 - **UB/poison semantics**: integer arithmetic done (see top of file);
   memory UB is Phase 2 (`examples/ub/` corpus + `tools/ub_check.py`).
-- CI: GitHub Actions deliberately skipped (2026-11); `tools/check.sh`
-  is the local gate: make + calibrate + leanchecker + fuzz + ub corpus.
+- CI: GitHub Actions is deferred for now; `tools/check.sh` is the local
+  gate: make + frontend regression + calibrate + leanchecker + fuzz +
+  ub corpus + sanitizer cross-check + the out-of-tree project.
